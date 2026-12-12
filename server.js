@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const store = require('./lib/cloud-store');
+const roles = require('./lib/discord-roles');
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -243,6 +244,26 @@ function isAdminUser(user) {
   return adminIds().includes(String(user.id));
 }
 
+/**
+ * Admin check used by every /api request.
+ * - Role mode: asks Discord (cached) whether the member still has the role.
+ * - Legacy mode: ADMIN_IDS / data/admins.json.
+ */
+async function resolveIsAdmin(req) {
+  const user = req.session.user;
+  if (!user) return false;
+
+  if (!roles.enabled) return isAdminUser(user);
+
+  if (!req.session.discordToken) return false;
+  try {
+    return await roles.isMemberWithRole(req.session.discordToken, user.id);
+  } catch (err) {
+    console.error('[auth] role check failed:', err.message);
+    return false;
+  }
+}
+
 function baseUrl(req) {
   return (
     process.env.BASE_URL ||
@@ -282,8 +303,12 @@ app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
 function requireAdmin(req, res, next) {
   if (!req.session.user) return res.status(401).json({ error: 'not_logged_in' });
-  if (!isAdminUser(req.session.user)) return res.status(403).json({ error: 'not_admin' });
-  next();
+  resolveIsAdmin(req)
+    .then((ok) => {
+      if (!ok) return res.status(403).json({ error: 'not_admin' });
+      next();
+    })
+    .catch(next);
 }
 
 /* ------------------------------------------------------------------ */
@@ -298,7 +323,7 @@ app.get('/auth/discord', (req, res) => {
     client_id: process.env.DISCORD_CLIENT_ID,
     response_type: 'code',
     redirect_uri: redirectUri(req),
-    scope: 'identify',
+    scope: roles.scope,
     state
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
@@ -313,7 +338,7 @@ app.get('/auth/discord/callback', async (req, res) => {
     }
     req.session.oauthState = null;
 
-    const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
+    const tokenRes = await fetch(`${roles.apiBase}/oauth2/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -330,7 +355,7 @@ app.get('/auth/discord/callback', async (req, res) => {
     }
     const token = await tokenRes.json();
 
-    const userRes = await fetch('https://discord.com/api/users/@me', {
+    const userRes = await fetch(`${roles.apiBase}/users/@me`, {
       headers: { Authorization: `Bearer ${token.access_token}` }
     });
     if (!userRes.ok) return res.redirect('/admin?error=user');
@@ -345,12 +370,26 @@ app.get('/auth/discord/callback', async (req, res) => {
         : null
     };
 
-    // First user ever to log in becomes admin automatically (if ADMIN_IDS is empty)
-    const stored = readJSON(ADMINS_FILE, []);
-    const configured = adminIds();
-    if (configured.length === 0 && stored.length === 0) {
-      await writeJSON(ADMINS_FILE, [user.id]);
-      console.log(`[auth] ${user.name} (${user.id}) claimed admin (no ADMIN_IDS set)`);
+    if (roles.enabled) {
+      // Needed to re-check the member's roles on later requests.
+      req.session.discordToken = token.access_token;
+      try {
+        await roles.isMemberWithRole(token.access_token, user.id);
+      } catch (err) {
+        if (err.code === 401 || err.code === 403) {
+          req.session.user = user;
+          return res.redirect('/admin?error=scope');
+        }
+        console.error('[auth] role check on login failed:', err.message);
+      }
+    } else {
+      // Legacy mode: first user ever to log in becomes admin automatically.
+      const stored = readJSON(ADMINS_FILE, []);
+      const configured = adminIds();
+      if (configured.length === 0 && stored.length === 0) {
+        await writeJSON(ADMINS_FILE, [user.id]);
+        console.log(`[auth] ${user.name} (${user.id}) claimed admin (no ADMIN_IDS set)`);
+      }
     }
 
     req.session.user = user;
@@ -365,13 +404,15 @@ app.post('/api/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 
-app.get('/api/me', (req, res) => {
+app.get('/api/me', async (req, res) => {
   const user = req.session.user || null;
+  const isAdmin = user ? await resolveIsAdmin(req) : false;
   res.json({
     user,
-    isAdmin: isAdminUser(user),
+    isAdmin,
     configured: discordConfigured,
-    admins: adminIds()
+    roleBased: roles.enabled,
+    admins: roles.enabled ? [] : adminIds()
   });
 });
 
@@ -538,6 +579,11 @@ async function start() {
         ? '  ✓ حفظ البيانات على GitHub مُفعّل'
         : '  ℹ  حفظ البيانات على GitHub غير مُفعّل (اختياري)'
     );
+    if (roles.enabled) {
+      console.log('  ✓ صلاحيات الإدارة عبر رتبة ديسكورد');
+    } else if (roles.configured) {
+      console.log('  ⚠ لازم تحدد DISCORD_GUILD_ID و DISCORD_ADMIN_ROLE_ID مع بعض لتفعيل الرتبة');
+    }
     console.log('');
   });
 }

@@ -26,6 +26,7 @@
       <span class="brand-mark lg has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
       <h1>لوحة الإدارة</h1>
       <p>سجّل دخولك بحساب ديسكورد لإدارة <strong id="loginBrandName">NEXT CHAPTER MOTORS</strong> — السيارات والإعدادات.</p>
+      <p class="hint" id="roleHint" hidden>الدخول متاح فقط لأصحاب <strong>رتبة الإدارة</strong> في سيرفر ديسكورد.</p>
 
       <div class="alert" id="loginAlert" hidden></div>
 
@@ -43,13 +44,13 @@
     <div class="login-card">
       <span class="denied-icon">🔒</span>
       <h1>ما عندك صلاحية</h1>
-      <p>تم تسجيل دخولك، لكن حسابك مو ضمن إدارة المعرض.</p>
+      <p id="deniedHint">تم تسجيل دخولك، لكن حسابك مو ضمن إدارة المعرض.</p>
       <div class="id-box">
         <small>آيدي ديسكورد الخاص بك</small>
         <code id="myId">—</code>
         <button class="btn btn-outline btn-sm" id="copyId" type="button">نسخ</button>
       </div>
-      <p class="hint">أرسل هذا الآيدي لمالك المعرض ليضيفك في ملف <code>.env</code> ضمن <code>ADMIN_IDS</code> أو في <code>data/admins.json</code>.</p>
+      <p class="hint" id="deniedHow">أرسل هذا الآيدي لمالك المعرض ليضيفك في ملف <code>.env</code> ضمن <code>ADMIN_IDS</code> أو في <code>data/admins.json</code>.</p>
       <button class="btn btn-ghost btn-block" id="logoutDenied">تسجيل خروج</button>
     </div>
   </div>

@@ -92,6 +92,11 @@ async function init() {
 
   $('#adminLoading').hidden = true;
 
+  if (me.roleBased) {
+    const roleHint = $('#roleHint');
+    if (roleHint) roleHint.hidden = false;
+  }
+
   if (!me.user) {
     let message = '';
     if (error === 'config' || !me.configured) {
@@ -99,6 +104,9 @@ async function init() {
         'ديسكورد غير مُفعّل بعد. افتح ملف <code>.env</code> وأضف <code>DISCORD_CLIENT_ID</code> و <code>DISCORD_CLIENT_SECRET</code> ثم أعد تشغيل السيرفر.';
     } else if (error === 'state') {
       message = 'انتهت صلاحية محاولة الدخول، جرّب مرة أخرى.';
+    } else if (error === 'scope') {
+      message =
+        'أعد تسجيل الدخول ووافق على صلاحية <b>الوصول لسيرفراتك</b> عشان نقدر نتحقق من رتبتك في ديسكورد.';
     } else if (error === 'token' || error === 'user') {
       message = 'فشل الاتصال بديسكورد. تحقق من بيانات التطبيق والـ Redirect URI.';
     } else if (error) {
@@ -109,6 +117,11 @@ async function init() {
   }
 
   if (!me.isAdmin) {
+    if (me.roleBased) {
+      $('#deniedHint').textContent = 'حسابك مسجّل، لكن ما عندك رتبة الإدارة في سيرفر ديسكورد.';
+      $('#deniedHow').innerHTML =
+        'اطلب من إدارة السيرفر إعطاءك <strong>رتبة الإدارة</strong>، بعدها سجّل خروج وادخل من جديد.';
+    }
     $('#myId').textContent = me.user.id;
     $('#deniedScreen').hidden = false;
     $('#logoutDenied').addEventListener('click', logout);
