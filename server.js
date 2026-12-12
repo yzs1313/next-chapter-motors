@@ -1,0 +1,545 @@
+/**
+ * NEXT CHAPTER MOTORS - server
+ * Express + Discord OAuth2 + JSON storage + image uploads
+ */
+require('dotenv').config();
+
+const express = require('express');
+const session = require('express-session');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const store = require('./lib/cloud-store');
+const ROOT = __dirname;
+const DATA_DIR = path.join(ROOT, 'data');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const UPLOAD_DIR = path.join(PUBLIC_DIR, 'uploads');
+
+for (const dir of [DATA_DIR, UPLOAD_DIR]) fs.mkdirSync(dir, { recursive: true });
+
+const CARS_FILE = path.join(DATA_DIR, 'cars.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const ADMINS_FILE = path.join(DATA_DIR, 'admins.json');
+
+/* ------------------------------------------------------------------ */
+/* Storage helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+function readJSON(file, fallback) {
+  try {
+    if (!fs.existsSync(file)) return fallback;
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (err) {
+    console.error('readJSON failed:', file, err.message);
+    return fallback;
+  }
+}
+
+function writeJSONLocal(file, value) {
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+async function writeJSON(file, value) {
+  writeJSONLocal(file, value);
+  if (!store.enabled) return;
+  try {
+    await store.saveJSON(path.relative(ROOT, file).replace(/\\/g, '/'), value);
+  } catch (err) {
+    console.error('[github-sync] save failed:', err.message);
+  }
+}
+
+const DEFAULT_SETTINGS = {
+  name: 'NEXT CHAPTER MOTORS',
+  serverName: 'OUT LAW',
+  discord: 'https://discord.gg/outlaw',
+  discordLabel: 'discord.gg/outlaw',
+  phone: '',
+  hoursAr: 'يومياً من 4 العصر إلى 2 بعد منتصف الليل',
+  hoursEn: 'Daily 4 PM - 2 AM (server time)',
+  currency: '$',
+  taglineAr: 'أفخم السيارات في سيرفر OUT LAW',
+  taglineEn: 'The finest rides on the OUT LAW server',
+  aboutAr: 'معرض NEXT CHAPTER MOTORS متخصص في بيع السيارات النادرة والفخمة داخل سيرفر OUT LAW. نختار لك كل سيارة بعناية، ونوفر لك ضمان، توصيل داخل السيرفر، وأسعار قابلة للتفاوض.',
+  aboutEn: 'NEXT CHAPTER MOTORS specializes in rare and luxury vehicles on the OUT LAW server. Every car is hand-picked, backed by a warranty, delivered in-game, and the price is always negotiable.',
+  heroImage: ''
+};
+
+const SEED_CARS = [
+  {
+    name: 'Zentorno',
+    category: 'super',
+    price: 1950000,
+    speed: 342,
+    accel: 98,
+    seats: 2,
+    image: 'https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&w=1200&q=80',
+    featured: true,
+    sold: false,
+    stock: 1,
+    descAr: 'سوبر كار إيطالية وحش على الطريق، أسرع انطلاقة في المعرض وشكل يخطف الأنظار.',
+    descEn: 'An Italian hypercar monster. Fastest launch in the showroom and a head-turning look.'
+  },
+  {
+    name: 'Adder',
+    category: 'super',
+    price: 2200000,
+    speed: 350,
+    accel: 96,
+    seats: 2,
+    image: 'https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=1200&q=80',
+    featured: true,
+    sold: false,
+    stock: 1,
+    descAr: 'سيارة النخبة، أعلى سرعة نهائية في السيرفر. للي يحب يكون الأول دائماً.',
+    descEn: 'The elite choice with the highest top speed on the server. For those who always come first.'
+  },
+  {
+    name: 'Sultan RS',
+    category: 'sports',
+    price: 780000,
+    speed: 290,
+    accel: 88,
+    seats: 4,
+    image: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80',
+    featured: true,
+    sold: false,
+    stock: 3,
+    descAr: 'الأسطورة اليابانية، أربع مقاعد وأداء رياضي. الخيار الأول لأغلب اللاعبين.',
+    descEn: 'The Japanese legend. Four seats with serious performance. A fan favorite.'
+  },
+  {
+    name: 'Elegy RH8',
+    category: 'sports',
+    price: 690000,
+    speed: 282,
+    accel: 90,
+    seats: 2,
+    image: 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=80',
+    featured: false,
+    sold: false,
+    stock: 2,
+    descAr: 'توازن مثالي بين السعر والأداء، سيارة الدريفت المفضلة في السيرفر.',
+    descEn: 'Perfect balance of price and performance. The server favorite for drifting.'
+  },
+  {
+    name: 'Dominator',
+    category: 'muscle',
+    price: 520000,
+    speed: 268,
+    accel: 84,
+    seats: 2,
+    image: 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
+    featured: false,
+    sold: false,
+    stock: 4,
+    descAr: 'عضلات أمريكية بصوت يزلزل الشارع. بداية قوية لأي لاعب جديد.',
+    descEn: 'American muscle with a street-shaking sound. A strong start for any new player.'
+  },
+  {
+    name: 'Insurgent',
+    category: 'suv',
+    price: 1450000,
+    speed: 250,
+    accel: 74,
+    seats: 6,
+    image: 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80',
+    featured: true,
+    sold: false,
+    stock: 1,
+    descAr: 'مدرعة السيرفر، ست مقاعد وحماية كاملة. الأولوية للأمان في كل مهمة.',
+    descEn: 'The server tank. Six seats and full protection. Safety first on every job.'
+  },
+  {
+    name: 'Nightshark',
+    category: 'suv',
+    price: 1120000,
+    speed: 244,
+    accel: 70,
+    seats: 4,
+    image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=1200&q=80',
+    featured: false,
+    sold: true,
+    stock: 0,
+    descAr: 'دفع رباعي مصفح، يمشي في كل الطرق ويوصل بأمان. نسخة محدودة.',
+    descEn: 'Armored 4x4 that handles any road and gets you home safe. Limited release.'
+  },
+  {
+    name: 'Cognoscenti',
+    category: 'sedan',
+    price: 860000,
+    speed: 240,
+    accel: 72,
+    seats: 4,
+    image: 'https://images.unsplash.com/photo-1503736334956-4c8f8e92946d?auto=format&fit=crop&w=1200&q=80',
+    featured: false,
+    sold: false,
+    stock: 2,
+    descAr: 'فخامة رجال الأعمال، هدوء وأناقة. مثالية لمقابلات العمل والرول بلاي الراقي.',
+    descEn: 'Executive luxury with calm and class. Perfect for business meetings and high-end RP.'
+  },
+  {
+    name: 'Bati 801',
+    category: 'bikes',
+    price: 310000,
+    speed: 265,
+    accel: 92,
+    seats: 2,
+    image: 'https://images.unsplash.com/photo-1558981359-219d6364c9c8?auto=format&fit=crop&w=1200&q=80',
+    featured: false,
+    sold: false,
+    stock: 5,
+    descAr: 'أسرع دباب في المعرض، خفيف وسريع. للهروب من الشرطة بستايل.',
+    descEn: 'The fastest bike in stock. Light, quick, and stylish for outrunning the cops.'
+  }
+];
+
+/* ------------------------------------------------------------------ */
+/* Bootstrap data                                                      */
+/* ------------------------------------------------------------------ */
+
+function bootstrap() {
+  if (!fs.existsSync(CARS_FILE)) {
+    const cars = SEED_CARS.map((car) => ({
+      id: crypto.randomUUID(),
+      ...car,
+      createdAt: new Date().toISOString()
+    }));
+    writeJSONLocal(CARS_FILE, cars);
+  }
+  if (!fs.existsSync(SETTINGS_FILE)) {
+    writeJSONLocal(SETTINGS_FILE, DEFAULT_SETTINGS);
+  }
+  if (!fs.existsSync(path.join(UPLOAD_DIR, '.gitkeep'))) {
+    fs.writeFileSync(path.join(UPLOAD_DIR, '.gitkeep'), '');
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Discord auth helpers                                                */
+/* ------------------------------------------------------------------ */
+
+const discordConfigured = Boolean(
+  process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET
+);
+
+function adminIds() {
+  const fromEnv = (process.env.ADMIN_IDS || '')
+    .split(/[\s,]+/)
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const stored = readJSON(ADMINS_FILE, []);
+  return [...new Set([...fromEnv, ...stored])];
+}
+
+function isAdminUser(user) {
+  if (!user) return false;
+  return adminIds().includes(String(user.id));
+}
+
+function baseUrl(req) {
+  return (
+    process.env.BASE_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    `${req.protocol}://${req.get('host')}`
+  ).replace(/\/$/, '');
+}
+
+function redirectUri(req) {
+  return process.env.DISCORD_REDIRECT_URI || `${baseUrl(req)}/auth/discord/callback`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Middleware                                                          */
+/* ------------------------------------------------------------------ */
+
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  session({
+    name: 'ncm.sid',
+    secret: process.env.SESSION_SECRET || 'next-chapter-motors-dev-secret',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 1000 * 60 * 60 * 24 * 7
+    }
+  })
+);
+
+app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+
+function requireAdmin(req, res, next) {
+  if (!req.session.user) return res.status(401).json({ error: 'not_logged_in' });
+  if (!isAdminUser(req.session.user)) return res.status(403).json({ error: 'not_admin' });
+  next();
+}
+
+/* ------------------------------------------------------------------ */
+/* Auth routes                                                         */
+/* ------------------------------------------------------------------ */
+
+app.get('/auth/discord', (req, res) => {
+  if (!discordConfigured) return res.redirect('/admin?error=config');
+  const state = crypto.randomBytes(16).toString('hex');
+  req.session.oauthState = state;
+  const params = new URLSearchParams({
+    client_id: process.env.DISCORD_CLIENT_ID,
+    response_type: 'code',
+    redirect_uri: redirectUri(req),
+    scope: 'identify',
+    state
+  });
+  res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
+});
+
+app.get('/auth/discord/callback', async (req, res) => {
+  try {
+    const { code, state } = req.query;
+    if (!discordConfigured) return res.redirect('/admin?error=config');
+    if (!state || state !== req.session.oauthState) {
+      return res.redirect('/admin?error=state');
+    }
+    req.session.oauthState = null;
+
+    const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.DISCORD_CLIENT_ID,
+        client_secret: process.env.DISCORD_CLIENT_SECRET,
+        grant_type: 'authorization_code',
+        code: String(code),
+        redirect_uri: redirectUri(req)
+      })
+    });
+    if (!tokenRes.ok) {
+      console.error('token exchange failed', await tokenRes.text());
+      return res.redirect('/admin?error=token');
+    }
+    const token = await tokenRes.json();
+
+    const userRes = await fetch('https://discord.com/api/users/@me', {
+      headers: { Authorization: `Bearer ${token.access_token}` }
+    });
+    if (!userRes.ok) return res.redirect('/admin?error=user');
+    const profile = await userRes.json();
+
+    const user = {
+      id: profile.id,
+      username: profile.username,
+      name: profile.global_name || profile.username,
+      avatar: profile.avatar
+        ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png?size=128`
+        : null
+    };
+
+    // First user ever to log in becomes admin automatically (if ADMIN_IDS is empty)
+    const stored = readJSON(ADMINS_FILE, []);
+    const configured = adminIds();
+    if (configured.length === 0 && stored.length === 0) {
+      await writeJSON(ADMINS_FILE, [user.id]);
+      console.log(`[auth] ${user.name} (${user.id}) claimed admin (no ADMIN_IDS set)`);
+    }
+
+    req.session.user = user;
+    res.redirect('/admin');
+  } catch (err) {
+    console.error('discord callback error', err);
+    res.redirect('/admin?error=unknown');
+  }
+});
+
+app.post('/api/logout', (req, res) => {
+  req.session.destroy(() => res.json({ ok: true }));
+});
+
+app.get('/api/me', (req, res) => {
+  const user = req.session.user || null;
+  res.json({
+    user,
+    isAdmin: isAdminUser(user),
+    configured: discordConfigured,
+    admins: adminIds()
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Public API                                                          */
+/* ------------------------------------------------------------------ */
+
+app.get('/api/settings', (req, res) => {
+  res.json(readJSON(SETTINGS_FILE, DEFAULT_SETTINGS));
+});
+
+app.get('/api/cars', (req, res) => {
+  const cars = readJSON(CARS_FILE, []);
+  res.json(cars);
+});
+
+app.get('/api/stats', (req, res) => {
+  const cars = readJSON(CARS_FILE, []);
+  const available = cars.filter((c) => !c.sold && Number(c.stock) !== 0);
+  res.json({
+    total: cars.length,
+    available: available.length,
+    sold: cars.filter((c) => c.sold).length,
+    categories: new Set(cars.map((c) => c.category)).size
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Admin API                                                           */
+/* ------------------------------------------------------------------ */
+
+function sanitizeCar(input) {
+  const car = {
+    name: String(input.name || '').trim().slice(0, 60),
+    category: String(input.category || 'sports').trim().slice(0, 20),
+    price: Number(input.price) || 0,
+    speed: Number(input.speed) || 0,
+    accel: Number(input.accel) || 0,
+    seats: Number(input.seats) || 2,
+    image: String(input.image || '').trim().slice(0, 500),
+    featured: Boolean(input.featured),
+    sold: Boolean(input.sold),
+    stock: Number.isFinite(Number(input.stock)) ? Number(input.stock) : 1,
+    descAr: String(input.descAr || '').trim().slice(0, 600),
+    descEn: String(input.descEn || '').trim().slice(0, 600)
+  };
+  return car;
+}
+
+app.post('/api/cars', requireAdmin, async (req, res) => {
+  const car = sanitizeCar(req.body);
+  if (!car.name) return res.status(400).json({ error: 'name_required' });
+  const cars = readJSON(CARS_FILE, []);
+  const record = { id: crypto.randomUUID(), ...car, createdAt: new Date().toISOString() };
+  cars.unshift(record);
+  await writeJSON(CARS_FILE, cars);
+  res.status(201).json(record);
+});
+
+app.put('/api/cars/:id', requireAdmin, async (req, res) => {
+  const cars = readJSON(CARS_FILE, []);
+  const index = cars.findIndex((c) => c.id === req.params.id);
+  if (index === -1) return res.status(404).json({ error: 'not_found' });
+  const car = sanitizeCar(req.body);
+  if (!car.name) return res.status(400).json({ error: 'name_required' });
+  cars[index] = { ...cars[index], ...car, updatedAt: new Date().toISOString() };
+  await writeJSON(CARS_FILE, cars);
+  res.json(cars[index]);
+});
+
+app.delete('/api/cars/:id', requireAdmin, async (req, res) => {
+  const cars = readJSON(CARS_FILE, []);
+  const next = cars.filter((c) => c.id !== req.params.id);
+  if (next.length === cars.length) return res.status(404).json({ error: 'not_found' });
+  await writeJSON(CARS_FILE, next);
+  res.json({ ok: true });
+});
+
+app.put('/api/settings', requireAdmin, async (req, res) => {
+  const current = readJSON(SETTINGS_FILE, DEFAULT_SETTINGS);
+  const allowed = Object.keys(DEFAULT_SETTINGS);
+  const next = { ...current };
+  for (const key of allowed) {
+    if (typeof req.body[key] === 'string') {
+      next[key] = req.body[key].slice(0, 1000);
+    }
+  }
+  await writeJSON(SETTINGS_FILE, next);
+  res.json(next);
+});
+
+/* Uploads ----------------------------------------------------------- */
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
+    cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 6 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype);
+    cb(ok ? null : new Error('only images allowed'), ok);
+  }
+});
+
+app.post('/api/upload', requireAdmin, (req, res) => {
+  upload.single('image')(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    if (!req.file) return res.status(400).json({ error: 'no_file' });
+    if (store.enabled) {
+      try {
+        await store.saveUpload(req.file.filename);
+      } catch (syncErr) {
+        console.error('[github-sync] upload save failed:', syncErr.message);
+      }
+    }
+    res.json({ url: `/uploads/${req.file.filename}` });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Pages                                                               */
+/* ------------------------------------------------------------------ */
+
+app.get('/admin', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
+});
+
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
+});
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'server_error' });
+});
+
+async function start() {
+  // Restore admin edits/uploads from GitHub before serving (free hosts have
+  // an ephemeral disk). No-op when GitHub sync is not configured.
+  try {
+    await store.pull();
+  } catch (err) {
+    console.error('[github-sync] restore failed:', err.message);
+  }
+
+  bootstrap();
+
+  app.listen(PORT, () => {
+    console.log('');
+    console.log('  NEXT CHAPTER MOTORS');
+    console.log(`  الموقع:  http://localhost:${PORT}`);
+    console.log(`  الإدارة: http://localhost:${PORT}/admin`);
+    if (!discordConfigured) {
+      console.log('  ⚠  ديسكورد غير مُفعّل: أضف DISCORD_CLIENT_ID و DISCORD_CLIENT_SECRET في ملف .env');
+    }
+    console.log(
+      store.enabled
+        ? '  ✓ حفظ البيانات على GitHub مُفعّل'
+        : '  ℹ  حفظ البيانات على GitHub غير مُفعّل (اختياري)'
+    );
+    console.log('');
+  });
+}
+
+start();

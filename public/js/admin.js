@@ -1,0 +1,499 @@
+/* =========================================================
+   Admin panel logic
+   ========================================================= */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+let me = null;
+let cars = [];
+let settings = {};
+
+const CAT_LABELS = {
+  super: 'سوبر',
+  sports: 'رياضية',
+  muscle: 'عضلات',
+  suv: 'دفع رباعي',
+  sedan: 'فخمة',
+  bikes: 'دراجات'
+};
+
+function formatMoney(value) {
+  const currency = (settings.currency || '$').trim();
+  const number = new Intl.NumberFormat('en-US').format(Number(value) || 0);
+  return currency === '$' ? `$${number}` : `${number} ${currency}`;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function toast(message, type = 'success') {
+  const el = $('#toast');
+  el.textContent = message;
+  el.className = `toast ${type}`;
+  el.hidden = false;
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    el.hidden = true;
+  }, 3200);
+}
+
+async function api(url, options = {}) {
+  const res = await fetch(url, {
+    headers: options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' },
+    ...options
+  });
+  if (res.status === 401) {
+    location.reload();
+    throw new Error('unauthorized');
+  }
+  if (!res.ok) {
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {}
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                                */
+/* ------------------------------------------------------------------ */
+
+function applyBrand(name) {
+  if (!name) return;
+  $('#loginBrandName').textContent = name;
+  $('#adminBrandName').textContent = name;
+  document.title = `لوحة الإدارة | ${name}`;
+}
+
+async function init() {
+  const params = new URLSearchParams(location.search);
+  const error = params.get('error');
+
+  try {
+    const brand = await api('/api/settings');
+    applyBrand(brand.name);
+  } catch (_) {}
+
+  try {
+    me = await api('/api/me');
+  } catch (err) {
+    showLogin('تعذر الاتصال بالسيرفر. تأكد أن السيرفر شغّال.');
+    return;
+  }
+
+  $('#adminLoading').hidden = true;
+
+  if (!me.user) {
+    let message = '';
+    if (error === 'config' || !me.configured) {
+      message =
+        'ديسكورد غير مُفعّل بعد. افتح ملف <code>.env</code> وأضف <code>DISCORD_CLIENT_ID</code> و <code>DISCORD_CLIENT_SECRET</code> ثم أعد تشغيل السيرفر.';
+    } else if (error === 'state') {
+      message = 'انتهت صلاحية محاولة الدخول، جرّب مرة أخرى.';
+    } else if (error === 'token' || error === 'user') {
+      message = 'فشل الاتصال بديسكورد. تحقق من بيانات التطبيق والـ Redirect URI.';
+    } else if (error) {
+      message = 'حدث خطأ غير متوقع أثناء تسجيل الدخول.';
+    }
+    showLogin(message, Boolean(message));
+    return;
+  }
+
+  if (!me.isAdmin) {
+    $('#myId').textContent = me.user.id;
+    $('#deniedScreen').hidden = false;
+    $('#logoutDenied').addEventListener('click', logout);
+    $('#copyId').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(me.user.id);
+        toast('تم نسخ الآيدي');
+      } catch (_) {
+        toast('تعذر النسخ، حدد الآيدي يدوياً', 'error');
+      }
+    });
+    return;
+  }
+
+  // authorized
+  $('#adminShell').hidden = false;
+  const name = me.user.name || me.user.username || 'Admin';
+  $('#adminName').textContent = name;
+  if (me.user.avatar) {
+    const img = $('#adminAvatar');
+    img.src = me.user.avatar;
+    img.hidden = false;
+    $('#avatarFallback').hidden = true;
+  } else {
+    $('#avatarFallback').textContent = name.charAt(0).toUpperCase();
+  }
+
+  wireAdmin();
+  await Promise.all([loadCars(), loadSettings()]);
+}
+
+function showLogin(message, isError = false) {
+  $('#adminLoading').hidden = true;
+  $('#loginScreen').hidden = false;
+  if (message) {
+    const alert = $('#loginAlert');
+    alert.innerHTML = message;
+    alert.hidden = false;
+    if (!isError) alert.classList.add('info');
+  }
+  $('#discordLogin').addEventListener('click', () => {
+    location.href = '/auth/discord';
+  });
+}
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  location.href = '/admin';
+}
+
+/* ------------------------------------------------------------------ */
+/* Data                                                                */
+/* ------------------------------------------------------------------ */
+
+async function loadCars() {
+  cars = await api('/api/cars');
+  renderCars();
+}
+
+async function loadSettings() {
+  settings = await api('/api/settings');
+  fillSettingsForm();
+}
+
+function renderCars() {
+  const tbody = $('#carsTableBody');
+  const empty = $('#carsEmpty');
+
+  const available = cars.filter((c) => !c.sold && Number(c.stock) !== 0);
+  $('#statTotal').textContent = cars.length;
+  $('#statAvailable').textContent = available.length;
+  $('#statSold').textContent = cars.filter((c) => c.sold).length;
+  $('#statCategories').textContent = new Set(cars.map((c) => c.category)).size;
+
+  if (!cars.length) {
+    tbody.innerHTML = '';
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+
+  tbody.innerHTML = cars
+    .map((car) => {
+      const stock = Number(car.stock) || 0;
+      const status = car.sold
+        ? '<span class="tag gray">مباع</span>'
+        : stock > 0
+        ? `<span class="tag green">متوفر (${stock})</span>`
+        : '<span class="tag amber">على الطلب</span>';
+      const featured = car.featured ? '<span class="tag blue">مميز</span>' : '';
+
+      return `
+        <tr data-id="${escapeHtml(car.id)}">
+          <td>
+            <div class="car-cell">
+              <img class="car-thumb" src="${escapeHtml(car.image)}" alt="" loading="lazy" />
+              <div>
+                <strong>${escapeHtml(car.name)}</strong>
+                <small>${escapeHtml(CAT_LABELS[car.category] || car.category)}</small>
+              </div>
+            </div>
+          </td>
+          <td><span class="pill-tag">${escapeHtml(CAT_LABELS[car.category] || car.category)}</span></td>
+          <td><strong>${formatMoney(car.price)}</strong></td>
+          <td>${stock}</td>
+          <td><div class="status-badges">${status}${featured}</div></td>
+          <td>
+            <div class="row-actions">
+              <button class="mini-btn" type="button" data-edit="${escapeHtml(car.id)}" title="تعديل">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button class="mini-btn danger" type="button" data-delete="${escapeHtml(car.id)}" title="حذف">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>`;
+    })
+    .join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Car form                                                            */
+/* ------------------------------------------------------------------ */
+
+function openCarForm(car = null) {
+  const modal = $('#carFormModal');
+  $('#carForm').reset();
+  $('#f-id').value = car ? car.id : '';
+  $('#carFormTitle').textContent = car ? 'تعديل السيارة' : 'إضافة سيارة';
+
+  if (car) {
+    $('#f-name').value = car.name || '';
+    $('#f-category').value = car.category || 'sports';
+    $('#f-price').value = car.price ?? '';
+    $('#f-stock').value = car.stock ?? 1;
+    $('#f-speed').value = car.speed ?? '';
+    $('#f-accel').value = car.accel ?? '';
+    $('#f-seats').value = car.seats ?? 2;
+    $('#f-image').value = car.image || '';
+    $('#f-descAr').value = car.descAr || '';
+    $('#f-descEn').value = car.descEn || '';
+    $('#f-featured').checked = Boolean(car.featured);
+    $('#f-sold').checked = Boolean(car.sold);
+  } else {
+    $('#f-stock').value = 1;
+    $('#f-seats').value = 2;
+  }
+
+  updatePreview('#f-image', '#carPreview');
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('#f-name').focus(), 50);
+}
+
+function closeCarForm() {
+  $('#carFormModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function carPayload() {
+  return {
+    name: $('#f-name').value.trim(),
+    category: $('#f-category').value,
+    price: Number($('#f-price').value) || 0,
+    stock: Number($('#f-stock').value) || 0,
+    speed: Number($('#f-speed').value) || 0,
+    accel: Number($('#f-accel').value) || 0,
+    seats: Number($('#f-seats').value) || 2,
+    image: $('#f-image').value.trim(),
+    descAr: $('#f-descAr').value.trim(),
+    descEn: $('#f-descEn').value.trim(),
+    featured: $('#f-featured').checked,
+    sold: $('#f-sold').checked
+  };
+}
+
+async function saveCar(event) {
+  event.preventDefault();
+  const id = $('#f-id').value;
+  const payload = carPayload();
+  if (!payload.name) {
+    toast('اكتب اسم السيارة', 'error');
+    return;
+  }
+  const btn = $('#carSaveBtn');
+  btn.disabled = true;
+  try {
+    if (id) {
+      await api(`/api/cars/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('تم تحديث السيارة');
+    } else {
+      await api('/api/cars', { method: 'POST', body: JSON.stringify(payload) });
+      toast('تمت إضافة السيارة');
+    }
+    closeCarForm();
+    await loadCars();
+  } catch (err) {
+    toast('صار خطأ: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteCar(id) {
+  const car = cars.find((c) => c.id === id);
+  if (!car) return;
+  if (!confirm(`متأكد تبي تحذف "${car.name}"؟`)) return;
+  try {
+    await api(`/api/cars/${id}`, { method: 'DELETE' });
+    toast('تم حذف السيارة');
+    await loadCars();
+  } catch (err) {
+    toast('تعذر الحذف: ' + err.message, 'error');
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                            */
+/* ------------------------------------------------------------------ */
+
+const SETTINGS_FIELDS = [
+  'name',
+  'serverName',
+  'discord',
+  'discordLabel',
+  'phone',
+  'currency',
+  'hoursAr',
+  'hoursEn',
+  'taglineAr',
+  'taglineEn',
+  'aboutAr',
+  'aboutEn',
+  'heroImage'
+];
+
+const SETTINGS_IDS = {
+  name: 's-name',
+  serverName: 's-server',
+  discord: 's-discord',
+  discordLabel: 's-discordLabel',
+  phone: 's-phone',
+  currency: 's-currency',
+  hoursAr: 's-hoursAr',
+  hoursEn: 's-hoursEn',
+  taglineAr: 's-taglineAr',
+  taglineEn: 's-taglineEn',
+  aboutAr: 's-aboutAr',
+  aboutEn: 's-aboutEn',
+  heroImage: 's-heroImage'
+};
+
+function fillSettingsForm() {
+  for (const key of SETTINGS_FIELDS) {
+    const el = document.getElementById(SETTINGS_IDS[key]);
+    if (el) el.value = settings[key] || '';
+  }
+  updatePreview('#s-heroImage', '#heroPreview');
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const payload = {};
+  for (const key of SETTINGS_FIELDS) {
+    const el = document.getElementById(SETTINGS_IDS[key]);
+    if (el) payload[key] = el.value;
+  }
+  try {
+    settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
+    toast('تم حفظ الإعدادات');
+    applyBrand(settings.name);
+    updatePreview('#s-heroImage', '#heroPreview');
+  } catch (err) {
+    toast('تعذر الحفظ: ' + err.message, 'error');
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Image upload + preview                                              */
+/* ------------------------------------------------------------------ */
+
+function updatePreview(inputSel, previewSel) {
+  const value = $(inputSel).value.trim();
+  const preview = $(previewSel);
+  const img = preview.querySelector('img');
+  if (value) {
+    img.src = value;
+    preview.hidden = false;
+  } else {
+    preview.hidden = true;
+    img.removeAttribute('src');
+  }
+}
+
+function bindUpload(fileSel, inputSel, previewSel) {
+  const fileInput = $(fileSel);
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      fileInput.disabled = true;
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'upload_failed');
+      $(inputSel).value = data.url;
+      updatePreview(inputSel, previewSel);
+      toast('تم رفع الصورة');
+    } catch (err) {
+      toast('فشل رفع الصورة: ' + err.message, 'error');
+    } finally {
+      fileInput.disabled = false;
+      fileInput.value = '';
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Wiring                                                              */
+/* ------------------------------------------------------------------ */
+
+function wireAdmin() {
+  // nav
+  const titles = {
+    cars: ['السيارات', 'أضف وعدّل سيارات المعرض'],
+    settings: ['إعدادات الموقع', 'بيانات التواصل والمحتوى العام']
+  };
+  $$('.admin-nav-item[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const view = btn.dataset.view;
+      $$('.admin-nav-item[data-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      $('#view-cars').hidden = view !== 'cars';
+      $('#view-settings').hidden = view !== 'settings';
+      $('#adminTitle').textContent = titles[view][0];
+      $('#adminSubtitle').textContent = titles[view][1];
+    });
+  });
+
+  // logout
+  $('#logoutBtn').addEventListener('click', logout);
+
+  // add car
+  $('#addCarBtn').addEventListener('click', () => openCarForm());
+
+  // table actions
+  $('#carsTableBody').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit]');
+    const delBtn = e.target.closest('[data-delete]');
+    if (editBtn) {
+      const car = cars.find((c) => c.id === editBtn.dataset.edit);
+      if (car) openCarForm(car);
+    }
+    if (delBtn) deleteCar(delBtn.dataset.delete);
+  });
+
+  // car form
+  $('#carForm').addEventListener('submit', saveCar);
+  $$('[data-close-form]').forEach((el) => el.addEventListener('click', closeCarForm));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#carFormModal').hidden) closeCarForm();
+  });
+
+  // settings
+  $('#settingsForm').addEventListener('submit', saveSettings);
+
+  // previews on typing
+  $('#f-image').addEventListener('input', () => updatePreview('#f-image', '#carPreview'));
+  $('#s-heroImage').addEventListener('input', () => updatePreview('#s-heroImage', '#heroPreview'));
+
+  // uploads
+  bindUpload('#f-file', '#f-image', '#carPreview');
+  bindUpload('#s-heroFile', '#s-heroImage', '#heroPreview');
+
+  // broken thumbnails
+  document.addEventListener(
+    'error',
+    (e) => {
+      if (e.target instanceof HTMLImageElement && e.target.classList.contains('car-thumb')) {
+        e.target.style.opacity = '0.15';
+      }
+    },
+    true
+  );
+}
+
+init();

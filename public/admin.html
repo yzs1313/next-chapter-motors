@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الإدارة | NEXT CHAPTER MOTORS</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/webp" href="/assets/logo.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="admin-body">
+
+  <!-- loading -->
+  <div class="admin-loading" id="adminLoading">
+    <span class="spinner"></span>
+    <p>جاري التحميل...</p>
+  </div>
+
+  <!-- ============ LOGIN ============ -->
+  <div class="login-screen" id="loginScreen" hidden>
+    <div class="login-card">
+      <span class="brand-mark lg has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
+      <h1>لوحة الإدارة</h1>
+      <p>سجّل دخولك بحساب ديسكورد لإدارة <strong id="loginBrandName">NEXT CHAPTER MOTORS</strong> — السيارات والإعدادات.</p>
+
+      <div class="alert" id="loginAlert" hidden></div>
+
+      <button class="btn btn-primary btn-lg btn-block discord-btn" id="discordLogin">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20.3 4.5A19 19 0 0 0 15.7 3l-.6 1.2a17 17 0 0 1 4 1.4 13.7 13.7 0 0 0-14.2 0 17 17 0 0 1 4-1.4L8.3 3a19 19 0 0 0-4.6 1.5C1.2 8.3.7 12 .9 15.6a19 19 0 0 0 5.8 3l1.2-2a12 12 0 0 1-2.1-1l.5-.4a13.6 13.6 0 0 0 11.4 0l.5.4a12 12 0 0 1-2.1 1l1.2 2a19 19 0 0 0 5.8-3c.3-4.2-.5-7.9-2.8-11.1ZM8.4 13.6c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2Zm7.2 0c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2Z"/></svg>
+        تسجيل الدخول بديسكورد
+      </button>
+
+      <a href="/" class="back-link">← رجوع للموقع</a>
+    </div>
+  </div>
+
+  <!-- ============ DENIED (logged in, not admin) ============ -->
+  <div class="login-screen" id="deniedScreen" hidden>
+    <div class="login-card">
+      <span class="denied-icon">🔒</span>
+      <h1>ما عندك صلاحية</h1>
+      <p>تم تسجيل دخولك، لكن حسابك مو ضمن إدارة المعرض.</p>
+      <div class="id-box">
+        <small>آيدي ديسكورد الخاص بك</small>
+        <code id="myId">—</code>
+        <button class="btn btn-outline btn-sm" id="copyId" type="button">نسخ</button>
+      </div>
+      <p class="hint">أرسل هذا الآيدي لمالك المعرض ليضيفك في ملف <code>.env</code> ضمن <code>ADMIN_IDS</code> أو في <code>data/admins.json</code>.</p>
+      <button class="btn btn-ghost btn-block" id="logoutDenied">تسجيل خروج</button>
+    </div>
+  </div>
+
+  <!-- ============ ADMIN SHELL ============ -->
+  <div class="admin-shell" id="adminShell" hidden>
+    <aside class="admin-side">
+      <a href="/" class="brand admin-brand">
+        <span class="brand-mark has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
+        <span class="brand-text">
+          <strong id="adminBrandName">NEXT CHAPTER MOTORS</strong>
+          <small>لوحة الإدارة</small>
+        </span>
+      </a>
+
+      <nav class="admin-nav">
+        <button class="admin-nav-item is-active" data-view="cars">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13h13l3-4h2v4l-2 6H5l-2-6Z"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/></svg>
+          السيارات
+        </button>
+        <button class="admin-nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          إعدادات الموقع
+        </button>
+        <a class="admin-nav-item" href="/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3h7v7"/><path d="m21 3-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
+          عرض الموقع
+        </a>
+      </nav>
+
+      <div class="admin-user">
+        <img id="adminAvatar" src="" alt="" hidden />
+        <span class="avatar-fallback" id="avatarFallback">?</span>
+        <div>
+          <strong id="adminName">—</strong>
+          <small>أدمن</small>
+        </div>
+        <button class="icon-btn" id="logoutBtn" title="تسجيل خروج">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-top">
+        <div>
+          <h1 id="adminTitle">السيارات</h1>
+          <p id="adminSubtitle">أضف وعدّل سيارات المعرض</p>
+        </div>
+        <span class="live-badge"><span class="dot"></span> متصل</span>
+      </header>
+
+      <!-- ============ CARS VIEW ============ -->
+      <section class="admin-view" id="view-cars">
+        <div class="stat-row">
+          <div class="stat-card">
+            <span>إجمالي السيارات</span>
+            <strong id="statTotal">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>متوفرة</span>
+            <strong id="statAvailable">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>مباعة</span>
+            <strong id="statSold">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>الفئات</span>
+            <strong id="statCategories">0</strong>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div>
+              <h2>قائمة السيارات</h2>
+              <p>التعديلات تنعكس على الموقع فوراً.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addCarBtn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+              إضافة سيارة
+            </button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>السيارة</th>
+                  <th>الفئة</th>
+                  <th>السعر</th>
+                  <th>المخزون</th>
+                  <th>الحالة</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="carsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="table-empty" id="carsEmpty" hidden>ما فيه سيارات بعد. ابدأ بإضافة أول سيارة.</div>
+        </div>
+      </section>
+
+      <!-- ============ SETTINGS VIEW ============ -->
+      <section class="admin-view" id="view-settings" hidden>
+        <form class="admin-card" id="settingsForm">
+          <div class="admin-card-head">
+            <div>
+              <h2>إعدادات عامة</h2>
+              <p>هذه المعلومات تظهر في الموقع العام.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">حفظ التغييرات</button>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>اسم المعرض</span>
+              <input type="text" id="s-name" />
+            </label>
+            <label class="field">
+              <span>اسم السيرفر</span>
+              <input type="text" id="s-server" />
+            </label>
+            <label class="field">
+              <span>رابط الديسكورد</span>
+              <input type="url" id="s-discord" placeholder="https://discord.gg/..." />
+            </label>
+            <label class="field">
+              <span>نص رابط الديسكورد (العرض)</span>
+              <input type="text" id="s-discordLabel" placeholder="discord.gg/outlaw" />
+            </label>
+            <label class="field">
+              <span>رقم التواصل (اختياري)</span>
+              <input type="text" id="s-phone" placeholder="+966..." />
+            </label>
+            <label class="field">
+              <span>رمز العملة</span>
+              <input type="text" id="s-currency" placeholder="$" />
+            </label>
+            <label class="field">
+              <span>أوقات العمل (عربي)</span>
+              <input type="text" id="s-hoursAr" />
+            </label>
+            <label class="field">
+              <span>أوقات العمل (إنجليزي)</span>
+              <input type="text" id="s-hoursEn" />
+            </label>
+            <label class="field">
+              <span>جملة تعريفية (عربي)</span>
+              <input type="text" id="s-taglineAr" />
+            </label>
+            <label class="field">
+              <span>جملة تعريفية (إنجليزي)</span>
+              <input type="text" id="s-taglineEn" />
+            </label>
+            <label class="field field-full">
+              <span>نبذة عن المعرض (عربي)</span>
+              <textarea id="s-aboutAr" rows="3"></textarea>
+            </label>
+            <label class="field field-full">
+              <span>نبذة عن المعرض (إنجليزي)</span>
+              <textarea id="s-aboutEn" rows="3" dir="ltr"></textarea>
+            </label>
+            <div class="field field-full">
+              <span>صورة الهيرو الرئيسية</span>
+              <div class="image-row">
+                <input type="text" id="s-heroImage" placeholder="رابط الصورة أو ارفع صورة" dir="ltr" />
+                <label class="btn btn-outline btn-sm upload-label">
+                  رفع صورة
+                  <input type="file" id="s-heroFile" accept="image/*" hidden />
+                </label>
+              </div>
+              <div class="image-preview" id="heroPreview" hidden>
+                <img alt="preview" />
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ CAR FORM MODAL ============ -->
+  <div class="modal admin-modal" id="carFormModal" hidden>
+    <div class="modal-backdrop" data-close-form></div>
+    <div class="modal-card form-card" role="dialog" aria-modal="true">
+      <button class="modal-close" type="button" data-close-form aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <form id="carForm">
+        <div class="form-head">
+          <h2 id="carFormTitle">إضافة سيارة</h2>
+          <p>املا بيانات السيارة، وستظهر مباشرة في المعرض.</p>
+        </div>
+
+        <div class="form-body">
+          <input type="hidden" id="f-id" />
+          <div class="form-grid">
+            <label class="field">
+              <span>اسم السيارة *</span>
+              <input type="text" id="f-name" required maxlength="60" placeholder="مثال: Sultan RS" />
+            </label>
+            <label class="field">
+              <span>الفئة</span>
+              <select id="f-category">
+                <option value="super">سوبر</option>
+                <option value="sports" selected>رياضية</option>
+                <option value="muscle">عضلات</option>
+                <option value="suv">دفع رباعي</option>
+                <option value="sedan">فخمة</option>
+                <option value="bikes">دراجات</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>السعر</span>
+              <input type="number" id="f-price" min="0" step="1" placeholder="780000" />
+            </label>
+            <label class="field">
+              <span>المخزون</span>
+              <input type="number" id="f-stock" min="0" step="1" value="1" />
+            </label>
+            <label class="field">
+              <span>السرعة القصوى (كم/س)</span>
+              <input type="number" id="f-speed" min="0" max="999" placeholder="290" />
+            </label>
+            <label class="field">
+              <span>التسارع %</span>
+              <input type="number" id="f-accel" min="0" max="100" placeholder="88" />
+            </label>
+            <label class="field">
+              <span>عدد المقاعد</span>
+              <input type="number" id="f-seats" min="1" max="12" value="2" />
+            </label>
+            <div class="field check-field">
+              <label class="switch">
+                <input type="checkbox" id="f-featured" />
+                <span class="switch-track"></span>
+                <span>سيارة مميزة</span>
+              </label>
+              <label class="switch">
+                <input type="checkbox" id="f-sold" />
+                <span class="switch-track"></span>
+                <span>تم البيع</span>
+              </label>
+            </div>
+
+            <div class="field field-full">
+              <span>صورة السيارة</span>
+              <div class="image-row">
+                <input type="text" id="f-image" placeholder="رابط الصورة أو ارفع صورة" dir="ltr" />
+                <label class="btn btn-outline btn-sm upload-label">
+                  رفع صورة
+                  <input type="file" id="f-file" accept="image/*" hidden />
+                </label>
+              </div>
+              <div class="image-preview" id="carPreview" hidden>
+                <img alt="preview" />
+              </div>
+            </div>
+
+            <label class="field field-full">
+              <span>الوصف (عربي)</span>
+              <textarea id="f-descAr" rows="2" maxlength="600"></textarea>
+            </label>
+            <label class="field field-full">
+              <span>الوصف (إنجليزي)</span>
+              <textarea id="f-descEn" rows="2" maxlength="600" dir="ltr"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-foot">
+          <button type="button" class="btn btn-ghost" data-close-form>إلغاء</button>
+          <button type="submit" class="btn btn-primary" id="carSaveBtn">حفظ السيارة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>
