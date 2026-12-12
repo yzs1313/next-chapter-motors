@@ -12,16 +12,6 @@ services:
         value: production
       - key: SESSION_SECRET
         generateValue: true
-      - key: DISCORD_CLIENT_ID
-        sync: false
-      - key: DISCORD_CLIENT_SECRET
-        sync: false
-      - key: DISCORD_GUILD_ID
-        sync: false
-      - key: DISCORD_ADMIN_ROLE_ID
-        sync: false
-      - key: GITHUB_TOKEN
-        sync: false
       - key: GITHUB_REPO
         value: yzs1313/next-chapter-motors
       - key: GITHUB_DATA_BRANCH
