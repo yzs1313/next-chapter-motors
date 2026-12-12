@@ -556,14 +556,6 @@ app.use((err, req, res, next) => {
 });
 
 async function start() {
-  // Restore admin edits/uploads from GitHub before serving (free hosts have
-  // an ephemeral disk). No-op when GitHub sync is not configured.
-  try {
-    await store.pull();
-  } catch (err) {
-    console.error('[github-sync] restore failed:', err.message);
-  }
-
   bootstrap();
 
   app.listen(PORT, () => {
@@ -586,6 +578,16 @@ async function start() {
     }
     console.log('');
   });
+
+  // Restore admin edits/uploads from GitHub. Runs after the server is already
+  // listening so a slow GitHub call can never block startup or health checks.
+  if (store.enabled) {
+    try {
+      await store.pull();
+    } catch (err) {
+      console.error('[github-sync] restore failed:', err.message);
+    }
+  }
 }
 
 start();
