@@ -20,11 +20,9 @@ services:
         sync: false
       - key: DISCORD_ADMIN_ROLE_ID
         sync: false
-      - key: ADMIN_IDS
-        sync: false
       - key: GITHUB_TOKEN
         sync: false
       - key: GITHUB_REPO
-        sync: false
+        value: yzs1313/next-chapter-motors
       - key: GITHUB_DATA_BRANCH
         value: data
