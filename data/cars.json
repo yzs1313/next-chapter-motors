@@ -1,21 +1,5 @@
 [
   {
-    "id": "acfb17c6-2795-4f52-bc40-7e751cdecc51",
-    "name": "Insurgent",
-    "category": "a",
-    "price": 1450000,
-    "speed": 250,
-    "accel": 74,
-    "seats": 6,
-    "image": "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80",
-    "featured": true,
-    "sold": false,
-    "stock": 1,
-    "descAr": "مدرعة السيرفر، ست مقاعد وحماية كاملة. الأولوية للأمان في كل مهمة.",
-    "descEn": "The server tank. Six seats and full protection. Safety first on every job.",
-    "createdAt": "2026-12-12T10:00:42.906Z"
-  },
-  {
     "id": "916d0eea-9747-46fe-a14d-83707f648a2a",
     "name": "Nightshark",
     "category": "a",
