@@ -16,22 +16,6 @@
     "createdAt": "2026-12-12T10:00:42.906Z"
   },
   {
-    "id": "10b924c8-53d4-4944-a5d8-7798ea1bfa29",
-    "name": "Cognoscenti",
-    "category": "b",
-    "price": 860000,
-    "speed": 240,
-    "accel": 72,
-    "seats": 4,
-    "image": "https://images.unsplash.com/photo-1503736334956-4c8f8e92946d?auto=format&fit=crop&w=1200&q=80",
-    "featured": false,
-    "sold": false,
-    "stock": 2,
-    "descAr": "فخامة رجال الأعمال، هدوء وأناقة. مثالية لمقابلات العمل والرول بلاي الراقي.",
-    "descEn": "Executive luxury with calm and class. Perfect for business meetings and high-end RP.",
-    "createdAt": "2026-12-12T10:00:42.906Z"
-  },
-  {
     "id": "50e2ac99-9e0e-4273-ac4c-bd67289cd061",
     "name": "Bati 801",
     "category": "c",
