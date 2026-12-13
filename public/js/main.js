@@ -9,7 +9,8 @@ const state = {
   category: 'all',
   query: '',
   sort: 'featured',
-  openCarId: null
+  openCarId: null,
+  applyOpen: true
 };
 
 const moneyFmt = new Intl.NumberFormat('en-US');
@@ -49,14 +50,16 @@ function escapeHtml(str) {
 
 async function loadData() {
   try {
-    const [settingsRes, carsRes, statsRes] = await Promise.all([
+    const [settingsRes, carsRes, statsRes, applyRes] = await Promise.all([
       fetch('/api/settings').then((r) => r.json()),
       fetch('/api/cars').then((r) => r.json()),
-      fetch('/api/stats').then((r) => r.json())
+      fetch('/api/stats').then((r) => r.json()),
+      fetch('/api/applications/status').then((r) => r.json()).catch(() => ({ open: true }))
     ]);
     state.settings = settingsRes || {};
     state.cars = Array.isArray(carsRes) ? carsRes : [];
     state.stats = statsRes || { available: state.cars.length };
+    state.applyOpen = applyRes ? applyRes.open !== false : true;
   } catch (err) {
     console.error('Failed to load data', err);
   }
@@ -107,8 +110,15 @@ function applySettings() {
   if (footerDesc && tagline) footerDesc.textContent = tagline;
 }
 
-function buildTicker() {
-  const track = $('#tickerTrack');
+function applyJobsStatus() {
+  const badge = $('#jobsStatus');
+  const text = $('#jobsStatusText');
+  const open = state.applyOpen !== false;
+  if (badge) badge.classList.toggle('is-closed', !open);
+  if (text) text.textContent = I18N.t(open ? 'jobs.statusOpen' : 'jobs.statusClosed');
+}
+
+function buildTicker() {  const track = $('#tickerTrack');
   if (!track) return;
   const names = state.cars.length
     ? state.cars.map((c) => c.name)
@@ -396,6 +406,7 @@ function wireUI() {
   // re-render on language change
   document.addEventListener('langchange', () => {
     applySettings();
+    applyJobsStatus();
     buildTicker();
     renderCars();
     if (state.openCarId) openModal(state.openCarId);
@@ -411,6 +422,7 @@ async function boot() {
   wireUI();
   await loadData();
   applySettings();
+  applyJobsStatus();
   buildTicker();
   renderCars();
   startCounters();

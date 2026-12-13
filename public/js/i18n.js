@@ -11,6 +11,39 @@ const DICT = {
     'nav.contact': 'تواصل',
     'nav.admin': 'لوحة الإدارة',
     'nav.browse': 'تصفح السيارات',
+    'nav.careers': 'التوظيف',
+
+    'jobs.eyebrow': 'انضم لفريقنا',
+    'jobs.title': 'نبغى ناس تعشق التفاصيل',
+    'jobs.sub': 'فريق NEXT CHAPTER MOTORS يكبر. إذا تحب السيارات وتجيد التعامل مع اللاعبين، مكانك عندنا.',
+    'jobs.cta': 'قدّم على الوظيفة',
+    'jobs.statusOpen': 'التقديم مفتوح',
+    'jobs.statusClosed': 'التقديم مقفول',
+
+    'careers.title': 'التقديم على التوظيف',
+    'careers.sub': 'املأ الاستمارة، وبنراجع طلبك ونتواصل معك عبر ديسكورد.',
+    'careers.name': 'الاسم الكامل',
+    'careers.namePh': 'اكتب اسمك',
+    'careers.discord': 'اسمك في ديسكورد',
+    'careers.discordPh': 'username',
+    'careers.discordId': 'آيدي ديسكورد (اختياري)',
+    'careers.age': 'العمر',
+    'careers.contact': 'رقم التواصل (اختياري)',
+    'careers.availability': 'أوقات تفرّغك',
+    'careers.availabilityPh': 'مثال: يومياً من 8 مساءً',
+    'careers.experience': 'خبرتك',
+    'careers.experiencePh': 'خبرتك في السيرفر أو في البيع وخدمة العملاء',
+    'careers.about': 'ليش تبي تنضم لنا؟',
+    'careers.aboutPh': 'اكتب نبذة قصيرة عن نفسك',
+    'careers.submit': 'إرسال الطلب',
+    'careers.sending': 'جاري الإرسال...',
+    'careers.success': 'تم إرسال طلبك بنجاح! بنتواصل معك في ديسكورد.',
+    'careers.closedTitle': 'التقديم مقفول حالياً',
+    'careers.closedText': 'تابعنا في ديسكورد عشان تعرف متى يفتح التقديم من جديد.',
+    'careers.required': 'الاسم واسم الديسكورد مطلوبين.',
+    'careers.tooFast': 'أرسلت طلب قبل شوي، انتظر 20 ثانية وجرب.',
+    'careers.error': 'صار خطأ، جرب مرة ثانية.',
+    'careers.back': 'رجوع للمعرض',
 
     'hero.badge': 'سيرفر',
     'hero.title1': 'قِد سيارتك القادمة',
@@ -95,6 +128,39 @@ const DICT = {
     'nav.contact': 'Contact',
     'nav.admin': 'Admin Panel',
     'nav.browse': 'Browse Cars',
+    'nav.careers': 'Careers',
+
+    'jobs.eyebrow': 'Join the team',
+    'jobs.title': 'We want people who love the details',
+    'jobs.sub': 'NEXT CHAPTER MOTORS is growing. If you love cars and know how to treat players, you belong here.',
+    'jobs.cta': 'Apply for the job',
+    'jobs.statusOpen': 'Applications open',
+    'jobs.statusClosed': 'Applications closed',
+
+    'careers.title': 'Job application',
+    'careers.sub': 'Fill the form and we will review your application and reach out on Discord.',
+    'careers.name': 'Full name',
+    'careers.namePh': 'Your name',
+    'careers.discord': 'Discord username',
+    'careers.discordPh': 'username',
+    'careers.discordId': 'Discord ID (optional)',
+    'careers.age': 'Age',
+    'careers.contact': 'Contact number (optional)',
+    'careers.availability': 'Your availability',
+    'careers.availabilityPh': 'e.g. daily from 8 PM',
+    'careers.experience': 'Your experience',
+    'careers.experiencePh': 'Experience in the server, sales or customer support',
+    'careers.about': 'Why do you want to join?',
+    'careers.aboutPh': 'A short introduction about yourself',
+    'careers.submit': 'Send application',
+    'careers.sending': 'Sending...',
+    'careers.success': 'Application sent! We will contact you on Discord.',
+    'careers.closedTitle': 'Applications are closed',
+    'careers.closedText': 'Follow us on Discord to know when applications open again.',
+    'careers.required': 'Name and Discord username are required.',
+    'careers.tooFast': 'You just applied, wait 20 seconds and try again.',
+    'careers.error': 'Something went wrong, please try again.',
+    'careers.back': 'Back to showroom',
 
     'hero.badge': 'Server',
     'hero.title1': 'Drive your next chapter',
@@ -210,7 +276,9 @@ function applyStaticTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     el.setAttribute('placeholder', I18N.t(el.getAttribute('data-i18n-placeholder')));
   });
-  document.title = `NEXT CHAPTER MOTORS | ${I18N.lang === 'ar' ? 'معرض السيارات' : 'Car Dealership'}`;
+  document.title = document.getElementById('carsGrid')
+    ? `NEXT CHAPTER MOTORS | ${I18N.lang === 'ar' ? 'معرض السيارات' : 'Car Dealership'}`
+    : I18N.t('careers.title') + ' | NEXT CHAPTER MOTORS';
 }
 
 window.I18N = I18N;

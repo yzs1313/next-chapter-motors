@@ -25,6 +25,7 @@ for (const dir of [DATA_DIR, UPLOAD_DIR]) fs.mkdirSync(dir, { recursive: true })
 const CARS_FILE = path.join(DATA_DIR, 'cars.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const ADMINS_FILE = path.join(DATA_DIR, 'admins.json');
+const APPLICATIONS_FILE = path.join(DATA_DIR, 'applications.json');
 
 /* ------------------------------------------------------------------ */
 /* Storage helpers                                                     */
@@ -59,8 +60,8 @@ async function writeJSON(file, value) {
 const DEFAULT_SETTINGS = {
   name: 'NEXT CHAPTER MOTORS',
   serverName: 'OUT LAW',
-  discord: 'https://discord.gg/outlaw',
-  discordLabel: 'discord.gg/outlaw',
+  discord: 'https://discord.gg/0lrp',
+  discordLabel: 'discord.gg/0lrp',
   phone: '',
   hoursAr: 'يومياً من 4 العصر إلى 2 بعد منتصف الليل',
   hoursEn: 'Daily 4 PM - 2 AM (server time)',
@@ -71,6 +72,30 @@ const DEFAULT_SETTINGS = {
   aboutEn: 'NEXT CHAPTER MOTORS specializes in rare and luxury vehicles on the OUT LAW server. Every car is hand-picked, backed by a warranty, delivered in-game, and the price is always negotiable.',
   heroImage: ''
 };
+
+/* ------------------------------------------------------------------ */
+/* Job applications                                                    */
+/* ------------------------------------------------------------------ */
+
+const DEFAULT_APPLICATIONS = { open: true, items: [] };
+
+function readApplications() {
+  const data = readJSON(APPLICATIONS_FILE, DEFAULT_APPLICATIONS);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { open: true, items: [] };
+  }
+  return {
+    open: data.open !== false,
+    items: Array.isArray(data.items) ? data.items : []
+  };
+}
+
+function cleanText(value, max) {
+  return String(value == null ? '' : value)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
 
 const SEED_CARS = [
   {
@@ -216,6 +241,9 @@ function bootstrap() {
   }
   if (!fs.existsSync(SETTINGS_FILE)) {
     writeJSONLocal(SETTINGS_FILE, DEFAULT_SETTINGS);
+  }
+  if (!fs.existsSync(APPLICATIONS_FILE)) {
+    writeJSONLocal(APPLICATIONS_FILE, DEFAULT_APPLICATIONS);
   }
   if (!fs.existsSync(path.join(UPLOAD_DIR, '.gitkeep'))) {
     fs.writeFileSync(path.join(UPLOAD_DIR, '.gitkeep'), '');
@@ -441,6 +469,52 @@ app.get('/api/stats', (req, res) => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Jobs API (public)                                                   */
+/* ------------------------------------------------------------------ */
+
+app.get('/api/applications/status', (req, res) => {
+  res.json({ open: readApplications().open });
+});
+
+const lastApplyByIp = new Map();
+
+app.post('/api/applications', async (req, res) => {
+  const data = readApplications();
+  if (!data.open) return res.status(403).json({ error: 'closed' });
+
+  const ip = req.ip || req.connection.remoteAddress || 'unknown';
+  const last = lastApplyByIp.get(ip) || 0;
+  if (Date.now() - last < 20000) return res.status(429).json({ error: 'too_fast' });
+
+  const name = cleanText(req.body.name, 60);
+  const discord = cleanText(req.body.discord, 60);
+  if (name.length < 2 || discord.length < 2) {
+    return res.status(400).json({ error: 'required' });
+  }
+
+  const ageRaw = Number(req.body.age);
+  const record = {
+    id: crypto.randomUUID(),
+    name,
+    discord,
+    discordId: cleanText(req.body.discordId, 30),
+    age: Number.isFinite(ageRaw) && ageRaw >= 13 && ageRaw <= 80 ? Math.floor(ageRaw) : null,
+    experience: cleanText(req.body.experience, 400),
+    availability: cleanText(req.body.availability, 200),
+    about: cleanText(req.body.about, 800),
+    contact: cleanText(req.body.contact, 60),
+    createdAt: new Date().toISOString()
+  };
+
+  data.items.unshift(record);
+  if (data.items.length > 500) data.items.length = 500;
+
+  await writeJSON(APPLICATIONS_FILE, data);
+  lastApplyByIp.set(ip, Date.now());
+  res.status(201).json({ ok: true });
+});
+
+/* ------------------------------------------------------------------ */
 /* Admin API                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -504,6 +578,30 @@ app.put('/api/settings', requireAdmin, async (req, res) => {
   res.json(next);
 });
 
+/* ------------------------------------------------------------------ */
+/* Jobs API (admin)                                                    */
+/* ------------------------------------------------------------------ */
+
+app.get('/api/applications', requireAdmin, (req, res) => {
+  res.json(readApplications());
+});
+
+app.put('/api/applications/status', requireAdmin, async (req, res) => {
+  const data = readApplications();
+  data.open = Boolean(req.body.open);
+  await writeJSON(APPLICATIONS_FILE, data);
+  res.json({ open: data.open });
+});
+
+app.delete('/api/applications/:id', requireAdmin, async (req, res) => {
+  const data = readApplications();
+  const next = data.items.filter((item) => item.id !== req.params.id);
+  if (next.length === data.items.length) return res.status(404).json({ error: 'not_found' });
+  data.items = next;
+  await writeJSON(APPLICATIONS_FILE, data);
+  res.json({ ok: true });
+});
+
 /* Uploads ----------------------------------------------------------- */
 
 const storage = multer.diskStorage({
@@ -544,6 +642,10 @@ app.post('/api/upload', requireAdmin, (req, res) => {
 
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
+});
+
+app.get('/careers', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'careers.html'));
 });
 
 app.use((req, res) => {

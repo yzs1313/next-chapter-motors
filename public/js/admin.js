@@ -8,6 +8,7 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 let me = null;
 let cars = [];
 let settings = {};
+let applications = { open: true, items: [] };
 
 const CAT_LABELS = {
   super: 'سوبر',
@@ -150,7 +151,7 @@ async function init() {
   }
 
   wireAdmin();
-  await Promise.all([loadCars(), loadSettings()]);
+  await Promise.all([loadCars(), loadSettings(), loadApplications()]);
 }
 
 function showLogin(message, isError = false) {
@@ -401,6 +402,125 @@ async function saveSettings(event) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Job applications                                                    */
+/* ------------------------------------------------------------------ */
+
+function formatAppDate(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('ar', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  } catch (_) {
+    return date.toISOString().slice(0, 16).replace('T', ' ');
+  }
+}
+
+function appField(label, value) {
+  if (!value) return '';
+  return `<div class="app-field"><span>${label}</span><p>${escapeHtml(value)}</p></div>`;
+}
+
+function renderApplications() {
+  const open = applications.open !== false;
+  const items = Array.isArray(applications.items) ? applications.items : [];
+
+  const tag = $('#appsStateTag');
+  tag.textContent = open ? 'التقديم مفتوح' : 'التقديم مقفول';
+  tag.className = `tag ${open ? 'green' : 'gray'}`;
+
+  $('#appsStateText').textContent = open
+    ? 'الاستمارة ظاهرة للاعبين في صفحة التوظيف.'
+    : 'الاستمارة مخفية، واللاعبون يشوفون رسالة أن التقديم مقفول.';
+
+  const toggle = $('#appsToggleBtn');
+  toggle.textContent = open ? 'إيقاف التقديم' : 'فتح التقديم';
+  toggle.className = `btn btn-lg ${open ? 'btn-danger' : 'btn-primary'}`;
+
+  $('#appsCountText').textContent = `${items.length} طلب`;
+  $('#appsEmpty').hidden = items.length > 0;
+
+  $('#appsList').innerHTML = items
+    .map((item) => {
+      const initial = escapeHtml((item.name || '?').trim().charAt(0).toUpperCase() || '?');
+      const discord = escapeHtml(String(item.discord || '').replace(/^@/, ''));
+
+      return `
+        <article class="app-item">
+          <div class="app-item-head">
+            <div class="app-identity">
+              <span class="app-avatar">${initial}</span>
+              <div>
+                <strong>${escapeHtml(item.name || 'بدون اسم')}</strong>
+                <small dir="ltr">@${discord}</small>
+              </div>
+            </div>
+            <div class="app-item-actions">
+              <span class="app-date">${escapeHtml(formatAppDate(item.createdAt))}</span>
+              <button class="mini-btn danger" type="button" data-delete-app="${escapeHtml(item.id)}" title="حذف الطلب">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="app-meta">
+            ${item.age ? `<span class="pill-tag">العمر: ${escapeHtml(item.age)}</span>` : ''}
+            ${item.discordId ? `<span class="pill-tag" dir="ltr">ID: ${escapeHtml(item.discordId)}</span>` : ''}
+            ${item.contact ? `<span class="pill-tag" dir="ltr">${escapeHtml(item.contact)}</span>` : ''}
+          </div>
+
+          <div class="app-fields">
+            ${appField('أوقات التفرّغ', item.availability)}
+            ${appField('الخبرة', item.experience)}
+            ${appField('نبذة', item.about)}
+          </div>
+        </article>`;
+    })
+    .join('');
+}
+
+async function loadApplications() {
+  try {
+    applications = await api('/api/applications');
+  } catch (err) {
+    toast('تعذر تحميل الطلبات: ' + err.message, 'error');
+    applications = { open: true, items: [] };
+  }
+  renderApplications();
+}
+
+async function toggleApplications() {
+  const btn = $('#appsToggleBtn');
+  const next = !(applications.open !== false);
+  btn.disabled = true;
+  try {
+    const result = await api('/api/applications/status', {
+      method: 'PUT',
+      body: JSON.stringify({ open: next })
+    });
+    applications.open = Boolean(result.open);
+    renderApplications();
+    toast(applications.open ? 'تم فتح التقديم' : 'تم إيقاف التقديم');
+  } catch (err) {
+    toast('تعذر تغيير الحالة: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteApplication(id) {
+  if (!confirm('متأكد تبي تحذف هذا الطلب؟')) return;
+  try {
+    await api(`/api/applications/${id}`, { method: 'DELETE' });
+    applications.items = (applications.items || []).filter((item) => item.id !== id);
+    renderApplications();
+    toast('تم حذف الطلب');
+  } catch (err) {
+    toast('تعذر الحذف: ' + err.message, 'error');
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Image upload + preview                                              */
 /* ------------------------------------------------------------------ */
 
@@ -449,6 +569,7 @@ function wireAdmin() {
   // nav
   const titles = {
     cars: ['السيارات', 'أضف وعدّل سيارات المعرض'],
+    applications: ['التقديمات', 'افتح أو اقفل التقديم وراجع طلبات اللاعبين'],
     settings: ['إعدادات الموقع', 'بيانات التواصل والمحتوى العام']
   };
   $$('.admin-nav-item[data-view]').forEach((btn) => {
@@ -456,10 +577,20 @@ function wireAdmin() {
       const view = btn.dataset.view;
       $$('.admin-nav-item[data-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
       $('#view-cars').hidden = view !== 'cars';
+      $('#view-applications').hidden = view !== 'applications';
       $('#view-settings').hidden = view !== 'settings';
       $('#adminTitle').textContent = titles[view][0];
       $('#adminSubtitle').textContent = titles[view][1];
+      if (view === 'applications') loadApplications();
     });
+  });
+
+  // applications
+  $('#appsToggleBtn').addEventListener('click', toggleApplications);
+  $('#appsRefreshBtn').addEventListener('click', loadApplications);
+  $('#appsList').addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-delete-app]');
+    if (delBtn) deleteApplication(delBtn.dataset.deleteApp);
   });
 
   // logout

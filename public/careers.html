@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التقديم على التوظيف | NEXT CHAPTER MOTORS</title>
+  <meta name="description" content="قدّم للانضمام إلى فريق NEXT CHAPTER MOTORS في سيرفر OUT LAW." />
+  <link rel="icon" type="image/webp" href="/assets/logo.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script src="/js/protect.js"></script>
+</head>
+<body class="careers-page">
+  <header class="site-header" id="header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
+        <span class="brand-text">
+          <strong data-site-name>NEXT CHAPTER MOTORS</strong>
+          <small data-i18n="brand.sub">معرض السيارات</small>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Change language">
+          <span class="lang-current">EN</span>
+        </button>
+        <a href="/" class="btn btn-ghost btn-sm" data-i18n="careers.back">رجوع للمعرض</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="careers-main">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow" data-i18n="jobs.eyebrow">انضم لفريقنا</span>
+        <h1 data-i18n="careers.title">التقديم على التوظيف</h1>
+        <p data-i18n="careers.sub">املأ الاستمارة، وبنراجع طلبك ونتواصل معك عبر ديسكورد.</p>
+      </div>
+
+      <div class="careers-card reveal" id="careersCard">
+        <div class="cstatus" id="appStatus">
+          <span class="dot"></span>
+          <span id="appStatusText" data-i18n="jobs.statusOpen">التقديم مفتوح</span>
+        </div>
+
+        <form class="cform" id="applyForm" novalidate>
+          <div class="cgrid">
+            <label class="cfield">
+              <span data-i18n="careers.name">الاسم الكامل</span>
+              <input type="text" id="a-name" maxlength="60" required data-i18n-placeholder="careers.namePh" placeholder="اكتب اسمك" />
+            </label>
+
+            <label class="cfield">
+              <span data-i18n="careers.discord">اسمك في ديسكورد</span>
+              <input type="text" id="a-discord" maxlength="60" required dir="ltr" data-i18n-placeholder="careers.discordPh" placeholder="username" />
+            </label>
+
+            <label class="cfield">
+              <span data-i18n="careers.discordId">آيدي ديسكورد (اختياري)</span>
+              <input type="text" id="a-discordId" maxlength="30" dir="ltr" placeholder="123456789012345678" />
+            </label>
+
+            <label class="cfield">
+              <span data-i18n="careers.age">العمر</span>
+              <input type="number" id="a-age" min="13" max="80" placeholder="18" />
+            </label>
+
+            <label class="cfield">
+              <span data-i18n="careers.contact">رقم التواصل (اختياري)</span>
+              <input type="text" id="a-contact" maxlength="60" dir="ltr" placeholder="+966..." />
+            </label>
+
+            <label class="cfield">
+              <span data-i18n="careers.availability">أوقات تفرّغك</span>
+              <input type="text" id="a-availability" maxlength="200" data-i18n-placeholder="careers.availabilityPh" placeholder="مثال: يومياً من 8 مساءً" />
+            </label>
+
+            <label class="cfield cfield-full">
+              <span data-i18n="careers.experience">خبرتك</span>
+              <textarea id="a-experience" rows="3" maxlength="400" data-i18n-placeholder="careers.experiencePh" placeholder="خبرتك في السيرفر أو في البيع وخدمة العملاء"></textarea>
+            </label>
+
+            <label class="cfield cfield-full">
+              <span data-i18n="careers.about">ليش تبي تنضم لنا؟</span>
+              <textarea id="a-about" rows="3" maxlength="800" data-i18n-placeholder="careers.aboutPh" placeholder="اكتب نبذة قصيرة عن نفسك"></textarea>
+            </label>
+          </div>
+
+          <div class="cactions">
+            <button class="btn btn-primary btn-lg" type="submit" id="applySubmit" data-i18n="careers.submit">إرسال الطلب</button>
+          </div>
+
+          <p class="cmsg" id="applyMsg" hidden></p>
+        </form>
+
+        <div class="cclosed" id="closedBox" hidden>
+          <div class="cclosed-icon">🔒</div>
+          <h3 data-i18n="careers.closedTitle">التقديم مقفول حالياً</h3>
+          <p data-i18n="careers.closedText">تابعنا في ديسكورد عشان تعرف متى يفتح التقديم من جديد.</p>
+          <a class="btn btn-primary" id="closedDiscord" href="#" target="_blank" rel="noopener" data-i18n="contact.discord">ادخل ديسكورد المعرض</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer careers-footer">
+    <div class="container footer-bottom">
+      <small>© <span id="year">2026</span> <span data-site-name>NEXT CHAPTER MOTORS</span> — <span data-i18n="footer.rights">جميع الحقوق محفوظة</span></small>
+    </div>
+  </footer>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/careers.js"></script>
+</body>
+</html>
