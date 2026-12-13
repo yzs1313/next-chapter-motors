@@ -478,6 +478,53 @@ app.get('/api/applications/status', (req, res) => {
 
 const lastApplyByIp = new Map();
 
+async function notifyDiscordApplication(record) {
+  const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
+  if (!url) return;
+
+  const field = (name, value, inline = false) => ({
+    name: String(name).slice(0, 250),
+    value: String(value || '—').slice(0, 1000),
+    inline
+  });
+
+  const payload = {
+    embeds: [
+      {
+        title: 'طلب تقديم جديد | NEXT CHAPTER MOTORS',
+        color: 0x0ea5e9,
+        fields: [
+          field('الاسم', record.name, true),
+          field('ديسكورد', record.discord ? `@${String(record.discord).replace(/^@/, '')}` : '', true),
+          field('العمر', record.age, true),
+          field('آيدي ديسكورد', record.discordId, true),
+          field('التواصل', record.contact, true),
+          field('أوقات التفرّغ', record.availability),
+          field('الخبرة', record.experience),
+          field('نبذة', record.about)
+        ],
+        footer: { text: 'NEXT CHAPTER MOTORS — OUT LAW' },
+        timestamp: record.createdAt
+      }
+    ],
+    allowed_mentions: { parse: [] }
+  };
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) {
+      console.error('[discord-webhook] failed:', res.status, (await res.text().catch(() => '')).slice(0, 200));
+    }
+  } catch (err) {
+    console.error('[discord-webhook] error:', err.message);
+  }
+}
+
 app.post('/api/applications', async (req, res) => {
   const data = readApplications();
   if (!data.open) return res.status(403).json({ error: 'closed' });
@@ -512,6 +559,10 @@ app.post('/api/applications', async (req, res) => {
   await writeJSON(APPLICATIONS_FILE, data);
   lastApplyByIp.set(ip, Date.now());
   res.status(201).json({ ok: true });
+
+  // Notify the Discord channel in the background; a webhook failure must
+  // never fail the application itself.
+  notifyDiscordApplication(record);
 });
 
 /* ------------------------------------------------------------------ */

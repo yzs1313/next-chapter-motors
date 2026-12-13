@@ -97,10 +97,17 @@ https://next-chapter.onrender.com
 | `DISCORD_ADMIN_ROLE_ID` | آيدي رتبة الإدارة (شرح تحت) |
 | `GITHUB_TOKEN` | التوكن من الخطوة 3 |
 | `GITHUB_REPO` | `اسم_المستخدم/next-chapter-motors` |
+| `DISCORD_APPLICATIONS_WEBHOOK` | (اختياري) رابط Webhook لإرسال طلبات التقديم لروم ديسكورد |
 | `ADMIN_IDS` | (بديل اختياري) آيدي ديسكورد — يُستخدم فقط إذا ما فعّلت الرتبة |
 
 > `GITHUB_DATA_BRANCH` غير مطلوب، الافتراضي `data`.
 > لا تحتاج `BASE_URL` — الموقع يستخدم رابط Render تلقائياً.
+
+**إشعار طلبات التقديم في ديسكورد (اختياري):**
+1. افتح ديسكورد → إعدادات السيرفر → **Integrations** → **Webhooks** → **New Webhook**.
+2. اختر الروم اللي تبي الطلبات توصل فيه (مثال: `#applications`) وسمّه `NEXT CHAPTER MOTORS`.
+3. اضغط **Copy Webhook URL** وحطه في Render باسم `DISCORD_APPLICATIONS_WEBHOOK`.
+4. من الآن كل طلب تقديم جديد يرسل رسالة منسقة في هذا الروم، بالإضافة لحفظه في لوحة الإدارة.
 
 6. اضغط **Create Web Service** وانتظر البناء (2-4 دقائق).
 
