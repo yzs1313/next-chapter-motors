@@ -2,7 +2,7 @@
   {
     "id": "fe2a1fba-16e3-43cc-a895-31896e11b40d",
     "name": "Zentorno",
-    "category": "super",
+    "category": "a",
     "price": 1950000,
     "speed": 342,
     "accel": 98,
@@ -18,7 +18,7 @@
   {
     "id": "6be428e3-1626-4aa0-a674-ab9b63ce0834",
     "name": "Adder",
-    "category": "super",
+    "category": "a",
     "price": 2200000,
     "speed": 350,
     "accel": 96,
@@ -34,7 +34,7 @@
   {
     "id": "61780036-9ba4-40e4-afc0-a877371ffa35",
     "name": "Sultan RS",
-    "category": "sports",
+    "category": "b",
     "price": 780000,
     "speed": 290,
     "accel": 88,
@@ -50,7 +50,7 @@
   {
     "id": "0ef104fa-59be-4e78-97be-e8e4418740a6",
     "name": "Elegy RH8",
-    "category": "sports",
+    "category": "b",
     "price": 690000,
     "speed": 282,
     "accel": 90,
@@ -66,7 +66,7 @@
   {
     "id": "7ebe9f99-d3e1-42ad-99b7-6e15ee53028d",
     "name": "Dominator",
-    "category": "muscle",
+    "category": "b",
     "price": 520000,
     "speed": 268,
     "accel": 84,
@@ -82,7 +82,7 @@
   {
     "id": "acfb17c6-2795-4f52-bc40-7e751cdecc51",
     "name": "Insurgent",
-    "category": "suv",
+    "category": "a",
     "price": 1450000,
     "speed": 250,
     "accel": 74,
@@ -98,7 +98,7 @@
   {
     "id": "916d0eea-9747-46fe-a14d-83707f648a2a",
     "name": "Nightshark",
-    "category": "suv",
+    "category": "a",
     "price": 1120000,
     "speed": 244,
     "accel": 70,
@@ -114,7 +114,7 @@
   {
     "id": "10b924c8-53d4-4944-a5d8-7798ea1bfa29",
     "name": "Cognoscenti",
-    "category": "sedan",
+    "category": "b",
     "price": 860000,
     "speed": 240,
     "accel": 72,
@@ -130,7 +130,7 @@
   {
     "id": "50e2ac99-9e0e-4273-ac4c-bd67289cd061",
     "name": "Bati 801",
-    "category": "bikes",
+    "category": "c",
     "price": 310000,
     "speed": 265,
     "accel": 92,

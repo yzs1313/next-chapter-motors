@@ -11,12 +11,9 @@ let settings = {};
 let applications = { open: true, items: [] };
 
 const CAT_LABELS = {
-  super: 'سوبر',
-  sports: 'رياضية',
-  muscle: 'عضلات',
-  suv: 'دفع رباعي',
-  sedan: 'فخمة',
-  bikes: 'دراجات'
+  a: 'كلاس A',
+  b: 'كلاس B',
+  c: 'كلاس C'
 };
 
 function formatMoney(value) {
@@ -256,7 +253,7 @@ function openCarForm(car = null) {
 
   if (car) {
     $('#f-name').value = car.name || '';
-    $('#f-category').value = car.category || 'sports';
+    $('#f-category').value = car.category || 'b';
     $('#f-price').value = car.price ?? '';
     $('#f-stock').value = car.stock ?? 1;
     $('#f-speed').value = car.speed ?? '';

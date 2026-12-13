@@ -100,7 +100,7 @@ function cleanText(value, max) {
 const SEED_CARS = [
   {
     name: 'Zentorno',
-    category: 'super',
+    category: 'a',
     price: 1950000,
     speed: 342,
     accel: 98,
@@ -114,7 +114,7 @@ const SEED_CARS = [
   },
   {
     name: 'Adder',
-    category: 'super',
+    category: 'a',
     price: 2200000,
     speed: 350,
     accel: 96,
@@ -128,7 +128,7 @@ const SEED_CARS = [
   },
   {
     name: 'Sultan RS',
-    category: 'sports',
+    category: 'b',
     price: 780000,
     speed: 290,
     accel: 88,
@@ -142,7 +142,7 @@ const SEED_CARS = [
   },
   {
     name: 'Elegy RH8',
-    category: 'sports',
+    category: 'b',
     price: 690000,
     speed: 282,
     accel: 90,
@@ -156,7 +156,7 @@ const SEED_CARS = [
   },
   {
     name: 'Dominator',
-    category: 'muscle',
+    category: 'b',
     price: 520000,
     speed: 268,
     accel: 84,
@@ -170,7 +170,7 @@ const SEED_CARS = [
   },
   {
     name: 'Insurgent',
-    category: 'suv',
+    category: 'a',
     price: 1450000,
     speed: 250,
     accel: 74,
@@ -184,7 +184,7 @@ const SEED_CARS = [
   },
   {
     name: 'Nightshark',
-    category: 'suv',
+    category: 'a',
     price: 1120000,
     speed: 244,
     accel: 70,
@@ -198,7 +198,7 @@ const SEED_CARS = [
   },
   {
     name: 'Cognoscenti',
-    category: 'sedan',
+    category: 'b',
     price: 860000,
     speed: 240,
     accel: 72,
@@ -212,7 +212,7 @@ const SEED_CARS = [
   },
   {
     name: 'Bati 801',
-    category: 'bikes',
+    category: 'c',
     price: 310000,
     speed: 265,
     accel: 92,
@@ -521,7 +521,7 @@ app.post('/api/applications', async (req, res) => {
 function sanitizeCar(input) {
   const car = {
     name: String(input.name || '').trim().slice(0, 60),
-    category: String(input.category || 'sports').trim().slice(0, 20),
+    category: String(input.category || 'b').trim().slice(0, 20),
     price: Number(input.price) || 0,
     speed: Number(input.speed) || 0,
     accel: Number(input.accel) || 0,
