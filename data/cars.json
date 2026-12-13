@@ -1,21 +1,5 @@
 [
   {
-    "id": "7ebe9f99-d3e1-42ad-99b7-6e15ee53028d",
-    "name": "Dominator",
-    "category": "b",
-    "price": 520000,
-    "speed": 268,
-    "accel": 84,
-    "seats": 2,
-    "image": "https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80",
-    "featured": false,
-    "sold": false,
-    "stock": 4,
-    "descAr": "عضلات أمريكية بصوت يزلزل الشارع. بداية قوية لأي لاعب جديد.",
-    "descEn": "American muscle with a street-shaking sound. A strong start for any new player.",
-    "createdAt": "2026-12-12T10:00:42.906Z"
-  },
-  {
     "id": "acfb17c6-2795-4f52-bc40-7e751cdecc51",
     "name": "Insurgent",
     "category": "a",
