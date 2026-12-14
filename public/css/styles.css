@@ -1040,3 +1040,104 @@ button { font: inherit; cursor: pointer; }
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* =========================================================
+   Dark showroom theme — same look as the careers page
+   Scoped so the admin panel keeps its light UI
+   ========================================================= */
+body:not(.admin-body) {
+  color-scheme: dark;
+  --ink: #f5f7fa;
+  --ink-soft: #cfdae6;
+  --muted: #93a3b5;
+  --line: #24303c;
+  --bg: #08090d;
+  --white: #12151b;
+  --sky-50: #0e151d;
+  --sky-100: #131c26;
+  --sky-200: #223140;
+  --sky-300: #2f6a8c;
+  --sky-400: #38bdf8;
+  --sky-500: #38bdf8;
+  --sky-600: #7dd3fc;
+  --sky-700: #bae6fd;
+  --grad-soft: linear-gradient(180deg, #101720 0%, #0b0e14 100%);
+}
+
+/* Header */
+body:not(.admin-body) .site-header.scrolled {
+  background: rgba(8, 9, 13, 0.84);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-sm);
+}
+body:not(.admin-body) .site-header .brand-mark.has-logo {
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 3px;
+  box-shadow: var(--shadow-sm);
+}
+body:not(.admin-body) .lang-toggle,
+body:not(.admin-body) .menu-btn { background: #12151b; }
+
+/* Buttons */
+body:not(.admin-body) .btn-outline { background: #10161e; }
+body:not(.admin-body) .btn-outline:hover { background: #16212c; }
+
+/* Hero */
+body:not(.admin-body) .hero {
+  background-image:
+    linear-gradient(180deg, rgba(8, 9, 13, 0.5) 0%, rgba(8, 9, 13, 0.86) 50%, #08090d 100%),
+    url('/assets/hero-bg.jpg');
+}
+body:not(.admin-body) .blob { opacity: 0.16; }
+body:not(.admin-body) .hero-watermark { opacity: 0.05; }
+body:not(.admin-body) .pill { background: #12151b; }
+body:not(.admin-body) .hero-card {
+  border-color: #151b23;
+  background: var(--sky-100);
+}
+body:not(.admin-body) .float-card { background: rgba(15, 20, 27, 0.94); }
+body:not(.admin-body) .ticker { background: #0b0e14; }
+body:not(.admin-body) .ticker-track span { color: #6d8598; }
+body:not(.admin-body) .ticker-track span::after { color: var(--sky-400); }
+
+/* Sections, toolbar, cards */
+body:not(.admin-body) .section-soft { background: #0b0e14; }
+body:not(.admin-body) .chip { background: #12151b; }
+body:not(.admin-body) .search,
+body:not(.admin-body) .select { background: #12151b; }
+body:not(.admin-body) .car-card { background: #12151b; }
+body:not(.admin-body) .car-card:hover { border-color: #2b5876; }
+body:not(.admin-body) .car-media { background: linear-gradient(135deg, #16212c, #0b0e13); }
+body:not(.admin-body) .car-media .img-fallback {
+  background:
+    radial-gradient(circle at 30% 20%, #16222d, transparent 60%),
+    linear-gradient(135deg, #0f1720, #131c26);
+  color: var(--sky-400);
+}
+body:not(.admin-body) .cat-tag {
+  background: rgba(8, 12, 17, 0.78);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+body:not(.admin-body) .empty-state { background: #12151b; border-color: var(--sky-200); }
+body:not(.admin-body) .feature { background: #10161d; }
+body:not(.admin-body) .feature:hover { background: #131a22; }
+
+/* Jobs banner */
+body:not(.admin-body) .jobs-card { background: linear-gradient(135deg, #111821 0%, #0b0e14 100%); }
+body:not(.admin-body) .jobs-status { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+body:not(.admin-body) .jobs-status.is-closed { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+
+/* Modal */
+body:not(.admin-body) .modal-card { background: #12151b; }
+body:not(.admin-body) .modal-close { background: rgba(10, 14, 20, 0.9); color: var(--ink); }
+body:not(.admin-body) .modal-close:hover { background: #1b2530; }
+
+/* Footer */
+body:not(.admin-body) .site-footer { background: #05070b; border-block-start: 1px solid var(--line); }
+body:not(.admin-body) .footer-col a:hover { color: #7dd3fc; }
+
+/* Mobile nav */
+@media (max-width: 900px) {
+  body:not(.admin-body) .nav { background: #12151b; }
+}
