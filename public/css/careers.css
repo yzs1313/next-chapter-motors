@@ -8,10 +8,10 @@
   --panel2: #17181e;
   --muted: #a1a2aa;
   --cream: #f5f5f7;
-  --accent: #e34856;
-  --accent-soft: #ef6978;
-  --accent-deep: #b4213c;
-  --line: #34333b;
+  --accent: #38bdf8;
+  --accent-soft: #7dd3fc;
+  --accent-deep: #0284c7;
+  --line: #2b3440;
   --ok: #57c98d;
   --warn: #e8aa74;
   --shell: 1150px;
@@ -94,8 +94,8 @@ button {
 .logo-symbol {
   width: 48px;
   height: 48px;
-  border: 1px solid #a72b3d;
-  background: linear-gradient(155deg, #303139, #0b0c11);
+  border: 1px solid #2a4a63;
+  background: linear-gradient(155deg, #22303c, #0b0c11);
   display: grid;
   place-items: center;
   border-radius: 12px;
@@ -105,7 +105,7 @@ button {
 }
 
 .logo-red {
-  color: #e5344a;
+  color: #38bdf8;
 }
 
 .brand-name {
@@ -131,7 +131,7 @@ button {
 }
 
 .nav-link {
-  border: 1px solid #7d2838;
+  border: 1px solid #2a4a63;
   padding: 9px 23px;
   border-radius: 9px;
   font-size: 12px;
@@ -141,8 +141,20 @@ button {
 }
 
 .nav-link:hover {
-  background: #e3485614;
+  background: #38bdf814;
   border-color: var(--accent);
+}
+
+.nav-back {
+  border-color: transparent;
+  padding-inline: 4px;
+  color: #c3cfda;
+}
+
+.nav-back:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-soft);
 }
 
 .lang-toggle {
@@ -200,9 +212,9 @@ button {
   gap: 9px;
   align-items: center;
   color: var(--accent-soft);
-  border: 1px solid #dd3d5959;
+  border: 1px solid #38bdf859;
   border-radius: 50px;
-  background: #d12c4312;
+  background: #0ea5e912;
   padding: 4px 13px;
   font-size: 11px;
   font-weight: 700;
@@ -211,7 +223,7 @@ button {
 .eyebrow i {
   width: 6px;
   height: 6px;
-  background: #ec3f55;
+  background: #38bdf8;
   border-radius: 100%;
 }
 
@@ -232,20 +244,20 @@ button {
 
 .hero p {
   font-size: 14px;
-  color: #c6c4c3;
+  color: #c2cbd4;
   max-width: 640px;
   margin: 0 0 22px;
 }
 
 .hero-action {
   display: inline-flex;
-  background: linear-gradient(110deg, #ad1e36, #ed4a5c);
+  background: linear-gradient(110deg, #0284c7, #38bdf8);
   color: #fff;
   border-radius: 10px;
   padding: 11px 28px;
   font-weight: 900;
   font-size: 13px;
-  box-shadow: 0 10px 40px #e3294526;
+  box-shadow: 0 10px 40px #38bdf826;
   transition: transform 0.2s, opacity 0.2s;
 }
 
@@ -259,7 +271,7 @@ button {
   margin-top: 17px;
   font: 600 12px 'Outfit', sans-serif;
   letter-spacing: 3px;
-  color: #df596777;
+  color: #7dd3fc77;
 }
 
 /* Content ------------------------------------------------ */
@@ -309,7 +321,7 @@ button {
 
 .step {
   background: linear-gradient(125deg, #1c1c23, #101115);
-  border: 1px solid #3c3037;
+  border: 1px solid #2a3a48;
   border-radius: 14px;
   padding: 18px 20px;
   display: flex;
@@ -339,7 +351,7 @@ button {
 
 .form-panel {
   background: linear-gradient(145deg, #19191f, #101116);
-  border: 1px solid #4c3039;
+  border: 1px solid #2a3a48;
   border-radius: 19px;
   box-shadow: 0 20px 60px #0004;
   overflow: hidden;
@@ -347,7 +359,7 @@ button {
 
 .form-heading {
   padding: 26px 33px;
-  border-bottom: 1px solid #503039;
+  border-bottom: 1px solid #2a3a48;
   display: flex;
   justify-content: space-between;
   gap: 15px;
@@ -475,8 +487,8 @@ button {
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
-  border-color: #e34d62;
-  box-shadow: 0 0 0 3px #eb3d5a19;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px #38bdf819;
 }
 
 .field textarea {
@@ -507,7 +519,7 @@ button {
 }
 
 .submit {
-  background: linear-gradient(100deg, #b4213c, #f14a60);
+  background: linear-gradient(100deg, #0284c7, #38bdf8);
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -584,7 +596,7 @@ button {
 
 .cclosed .btn {
   display: inline-flex;
-  background: linear-gradient(100deg, #b4213c, #f14a60);
+  background: linear-gradient(100deg, #0284c7, #38bdf8);
   color: #fff;
   border-radius: 10px;
   padding: 11px 26px;
@@ -595,7 +607,7 @@ button {
 /* Footer ------------------------------------------------- */
 
 .footer {
-  border-top: 1px solid #303239;
+  border-top: 1px solid #2a3440;
   padding: 25px 0;
   color: #9799a4;
   font-size: 12px;
@@ -676,6 +688,14 @@ button {
   .nav-link {
     padding: 7px 12px;
     font-size: 11px;
+  }
+
+  .nav-cta {
+    display: none;
+  }
+
+  .nav-back {
+    padding-inline: 4px;
   }
 
   .stamp {

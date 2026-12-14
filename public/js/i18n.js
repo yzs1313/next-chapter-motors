@@ -22,6 +22,7 @@ const DICT = {
 
     'careers.title': 'التقديم على وظائف المعرض',
     'careers.back': 'رجوع للمعرض',
+    'careers.backSite': 'رجوع للموقع',
     'careers.brandSmall': 'التوظيف الرسمي',
     'careers.navCta': 'قدّم طلبك الآن ↗',
     'careers.eyebrow': 'استقبال طلبات التوظيف',
@@ -171,6 +172,7 @@ const DICT = {
 
     'careers.title': 'Showroom job application',
     'careers.back': 'Back to showroom',
+    'careers.backSite': 'Back to the site',
     'careers.brandSmall': 'OFFICIAL CAREERS',
     'careers.navCta': 'Apply now ↗',
     'careers.eyebrow': 'Now hiring',
