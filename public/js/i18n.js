@@ -21,6 +21,7 @@ const DICT = {
     'jobs.statusClosed': 'التقديم مقفول',
 
     'careers.title': 'التقديم على وظائف المعرض',
+    'careers.back': 'رجوع للمعرض',
     'careers.brandSmall': 'التوظيف الرسمي',
     'careers.navCta': 'قدّم طلبك الآن ↗',
     'careers.eyebrow': 'استقبال طلبات التوظيف',
@@ -169,6 +170,7 @@ const DICT = {
     'jobs.statusClosed': 'Applications closed',
 
     'careers.title': 'Showroom job application',
+    'careers.back': 'Back to showroom',
     'careers.brandSmall': 'OFFICIAL CAREERS',
     'careers.navCta': 'Apply now ↗',
     'careers.eyebrow': 'Now hiring',

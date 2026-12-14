@@ -8,183 +8,199 @@
   <link rel="icon" type="image/webp" href="/assets/logo.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/careers.css?v=3" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/careers.css?v=4" />
   <script src="/js/protect.js"></script>
 </head>
 <body class="careers-page">
-  <header class="topbar">
-    <div class="shell">
-      <a href="/" class="logo" aria-label="NEXT CHAPTER MOTORS">
-        <span class="logo-symbol">N<span class="logo-red">/</span></span>
-        <span>
-          <span class="brand-name" data-site-name>NEXT CHAPTER MOTORS</span>
-          <span class="brand-small" data-i18n="careers.brandSmall">التوظيف الرسمي</span>
+  <header class="site-header" id="header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
+        <span class="brand-text">
+          <strong data-site-name>NEXT CHAPTER MOTORS</strong>
+          <small data-i18n="brand.sub">معرض السيارات</small>
         </span>
       </a>
 
-      <div class="topbar-actions">
+      <div class="header-actions">
         <button class="lang-toggle" id="langToggle" type="button" aria-label="Change language">
           <span class="lang-current">EN</span>
         </button>
-        <a href="#application" class="nav-link" data-i18n="careers.navCta">قدّم طلبك الآن ↗</a>
+        <a href="/" class="btn btn-ghost btn-sm" data-i18n="careers.back">رجوع للمعرض</a>
+        <a href="#application" class="btn btn-primary btn-sm careers-nav-cta" data-i18n="careers.navCta">قدّم طلبك</a>
       </div>
     </div>
   </header>
 
-  <section class="hero" aria-label="NEXT CHAPTER MOTORS">
-    <div class="hero-banner" role="img" aria-label="NEXT CHAPTER MOTORS"></div>
-    <div class="shell hero-copy">
-      <span class="eyebrow"><i></i><span data-i18n="careers.eyebrow">استقبال طلبات التوظيف</span></span>
-      <h1><span data-i18n="careers.heroTitle">كن جزءًا من فريق</span> <em class="brand-accent">NEXT CHAPTER MOTORS</em></h1>
-      <p data-i18n="careers.heroText">فرصتك للانضمام إلى طاقم معرض السيارات المستعملة داخل السيرفر. عبّ بياناتك وخبراتك وخلّنا نتعرف عليك.</p>
-      <a class="hero-action" href="#application" data-i18n="careers.heroCta">قدّم طلب توظيفك ←</a>
-      <span class="hero-en">YOUR NEXT CHAPTER STARTS HERE</span>
-    </div>
-  </section>
+  <main class="careers-main">
+    <div class="container">
+      <section class="careers-hero">
+        <span class="pill">
+          <span class="dot"></span>
+          <span data-i18n="careers.eyebrow">استقبال طلبات التوظيف</span>
+        </span>
 
-  <main class="shell content">
-    <span class="section-label" data-i18n="careers.label">JOIN THE TEAM / 01</span>
-    <h2 class="section-title" data-i18n="careers.sectionTitle">انضم لفريق المعرض</h2>
-    <p class="intro" data-i18n="careers.sectionIntro">ثلاث خطوات بسيطة للتقديم على وظيفة في NEXT CHAPTER MOTORS داخل السيرفر.</p>
+        <h1>
+          <span data-i18n="careers.heroTitle">كن جزءًا من فريق</span>
+          <span class="grad">NEXT CHAPTER MOTORS</span>
+        </h1>
 
-    <div class="steps">
-      <div class="step">
-        <span class="step-num">01</span>
-        <div>
-          <strong data-i18n="careers.step1Title">عبّ بياناتك</strong>
-          <small data-i18n="careers.step1Text">اكتب معلومات شخصيتك وخبراتك</small>
+        <p data-i18n="careers.heroText">فرصتك للانضمام إلى طاقم معرض السيارات المستعملة داخل السيرفر. عبّ بياناتك وخبراتك وخلّنا نتعرف عليك.</p>
+
+        <div class="careers-hero-cta">
+          <a href="#application" class="btn btn-primary btn-lg" data-i18n="careers.heroCta">قدّم طلب توظيفك</a>
         </div>
-      </div>
-      <div class="step">
-        <span class="step-num">02</span>
-        <div>
-          <strong data-i18n="careers.step2Title">أرسل الطلب</strong>
-          <small data-i18n="careers.step2Text">يوصل طلبك مباشرة لإدارة المعرض</small>
+
+        <span class="careers-hero-en">YOUR NEXT CHAPTER STARTS HERE</span>
+      </section>
+
+      <section class="careers-intro">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="careers.label">JOIN THE TEAM / 01</span>
+          <h2 data-i18n="careers.sectionTitle">انضم لفريق المعرض</h2>
+          <p data-i18n="careers.sectionIntro">ثلاث خطوات بسيطة للتقديم على وظيفة في NEXT CHAPTER MOTORS داخل السيرفر.</p>
         </div>
-      </div>
-      <div class="step">
-        <span class="step-num">03</span>
-        <div>
-          <strong data-i18n="careers.step3Title">انتظر المراجعة</strong>
-          <small data-i18n="careers.step3Text">التواصل مع المقبولين عن طريق ديسكورد</small>
-        </div>
-      </div>
-    </div>
 
-    <div class="form-panel" id="application">
-      <div class="form-heading">
-        <div>
-          <h3 data-i18n="careers.formTitle">نموذج التقديم على الوظيفة</h3>
-          <p data-i18n="careers.formSub">يرجى تعبئة جميع الحقول المطلوبة بمعلومات صحيحة.</p>
-        </div>
-        <div class="form-heading-side">
-          <span class="status-pill" id="appStatus">
-            <span class="dot"></span>
-            <span id="appStatusText" data-i18n="jobs.statusOpen">التقديم مفتوح</span>
-          </span>
-          <span class="stamp">APPLICATION FORM</span>
-        </div>
-      </div>
-
-      <form class="form-body" id="applyForm" novalidate>
-        <fieldset class="field-group">
-          <legend data-i18n="careers.group1">01 / المعلومات الأساسية</legend>
-          <div class="fields">
-            <div class="field">
-              <label for="character"><span data-i18n="careers.charName">اسم الشخصية داخل السيرفر</span> <span class="required">*</span></label>
-              <input id="character" name="character" maxlength="80" required data-i18n-placeholder="careers.charNamePh" placeholder="مثال: محمد العتيبي" />
-            </div>
-
-            <div class="field">
-              <label for="discord"><span data-i18n="careers.discord">يوزر ديسكورد</span> <span class="required">*</span></label>
-              <input id="discord" name="discord" maxlength="80" required autocomplete="off" dir="ltr" data-i18n-placeholder="careers.discordPh" placeholder="مثال: username" />
-              <small data-i18n="careers.discordHint">اكتب اسم المستخدم الذي يمكن للإدارة التواصل معك من خلاله.</small>
-            </div>
-
-            <div class="field">
-              <label for="age"><span data-i18n="careers.age">عمر المتقدم</span> <span class="required">*</span></label>
-              <input id="age" name="age" type="number" min="13" max="100" required data-i18n-placeholder="careers.agePh" placeholder="مثال: 20" />
-            </div>
-
-            <div class="field">
-              <label for="playtime"><span data-i18n="careers.playtime">عدد ساعات تواجدك يوميًا</span> <span class="required">*</span></label>
-              <select id="playtime" name="playtime" required>
-                <option value="" data-i18n="careers.playtimePh">حدد عدد الساعات</option>
-                <option value="lt2" data-i18n="careers.pt.lt2">أقل من ساعتين</option>
-                <option value="2-4" data-i18n="careers.pt.2to4">2 - 4 ساعات</option>
-                <option value="4-6" data-i18n="careers.pt.4to6">4 - 6 ساعات</option>
-                <option value="gt6" data-i18n="careers.pt.gt6">أكثر من 6 ساعات</option>
-              </select>
+        <div class="careers-steps">
+          <div class="step-card">
+            <span class="step-num">01</span>
+            <div>
+              <strong data-i18n="careers.step1Title">عبّ بياناتك</strong>
+              <small data-i18n="careers.step1Text">اكتب معلومات شخصيتك وخبراتك</small>
             </div>
           </div>
-        </fieldset>
-
-        <fieldset class="field-group">
-          <legend data-i18n="careers.group2">02 / الخبرات والمهارات</legend>
-          <div class="fields">
-            <div class="field">
-              <label for="experience"><span data-i18n="careers.experience">هل سبق لك العمل في معرض سيارات؟</span> <span class="required">*</span></label>
-              <select id="experience" name="experience" required>
-                <option value="" data-i18n="careers.experiencePh">اختر الإجابة</option>
-                <option value="yes" data-i18n="careers.exp.yes">نعم، لدي خبرة</option>
-                <option value="no" data-i18n="careers.exp.no">لا، هذه أول تجربة</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="availability"><span data-i18n="careers.availability">الفترة المناسبة لدوامك</span> <span class="required">*</span></label>
-              <select id="availability" name="availability" required>
-                <option value="" data-i18n="careers.availabilityPh">اختر الفترة</option>
-                <option value="morning" data-i18n="careers.shift.morning">صباحية</option>
-                <option value="evening" data-i18n="careers.shift.evening">مسائية</option>
-                <option value="flexible" data-i18n="careers.shift.flexible">حسب الحاجة</option>
-              </select>
-            </div>
-
-            <div class="field full">
-              <label for="why"><span data-i18n="careers.why">ليش ودك تتوظف في NEXT CHAPTER MOTORS؟</span> <span class="required">*</span></label>
-              <textarea id="why" name="why" required maxlength="1200" minlength="20" data-i18n-placeholder="careers.whyPh" placeholder="اشرح سبب رغبتك بالعمل في المعرض... (20 حرفًا على الأقل)"></textarea>
-            </div>
-
-            <div class="field full">
-              <label for="skills"><span data-i18n="careers.skills">وش المهارات أو الخبرات اللي تقدر تقدمها للمعرض؟</span> <span class="required">*</span></label>
-              <textarea id="skills" name="skills" required maxlength="1200" minlength="15" data-i18n-placeholder="careers.skillsPh" placeholder="مثل: التعامل مع الزبائن، تسعير المركبات، التفاوض، تنظيم المعروض... (15 حرفًا على الأقل)"></textarea>
-            </div>
-
-            <div class="field full">
-              <label for="scenario"><span data-i18n="careers.scenario">عميل معترض على سعر مركبة، كيف تتعامل معه؟</span> <span class="required">*</span></label>
-              <textarea id="scenario" name="scenario" required maxlength="1200" minlength="15" data-i18n-placeholder="careers.scenarioPh" placeholder="اكتب ردك وطريقة تصرفك مع العميل... (15 حرفًا على الأقل)"></textarea>
+          <div class="step-card">
+            <span class="step-num">02</span>
+            <div>
+              <strong data-i18n="careers.step2Title">أرسل الطلب</strong>
+              <small data-i18n="careers.step2Text">يوصل طلبك مباشرة لإدارة المعرض</small>
             </div>
           </div>
-        </fieldset>
+          <div class="step-card">
+            <span class="step-num">03</span>
+            <div>
+              <strong data-i18n="careers.step3Title">انتظر المراجعة</strong>
+              <small data-i18n="careers.step3Text">التواصل مع المقبولين عن طريق ديسكورد</small>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <div class="submit-row">
-          <button class="submit" type="submit" id="applySubmit" data-i18n="careers.submit">إرسال طلب التوظيف ←</button>
-          <span class="helper" data-i18n="careers.helper">سيتم مراجعة طلبك من قبل إدارة المعرض.</span>
+      <div class="form-panel" id="application">
+        <div class="form-heading">
+          <div>
+            <h3 data-i18n="careers.formTitle">نموذج التقديم على الوظيفة</h3>
+            <p data-i18n="careers.formSub">يرجى تعبئة جميع الحقول المطلوبة بمعلومات صحيحة.</p>
+          </div>
+          <div class="form-heading-side">
+            <span class="status-pill" id="appStatus">
+              <span class="dot"></span>
+              <span id="appStatusText" data-i18n="jobs.statusOpen">التقديم مفتوح</span>
+            </span>
+            <span class="stamp">APPLICATION FORM</span>
+          </div>
         </div>
 
-        <div role="status" aria-live="polite" id="applyMsg" class="alert"></div>
-      </form>
+        <form class="form-body" id="applyForm" novalidate>
+          <fieldset class="field-group">
+            <legend data-i18n="careers.group1">01 / المعلومات الأساسية</legend>
+            <div class="fields">
+              <div class="field">
+                <label for="character"><span data-i18n="careers.charName">اسم الشخصية داخل السيرفر</span> <span class="required">*</span></label>
+                <input id="character" name="character" maxlength="80" required data-i18n-placeholder="careers.charNamePh" placeholder="مثال: محمد العتيبي" />
+              </div>
 
-      <div class="cclosed" id="closedBox" hidden>
-        <div class="cclosed-icon">🔒</div>
-        <h3 data-i18n="careers.closedTitle">التقديم مقفول حالياً</h3>
-        <p data-i18n="careers.closedText">تابعنا في ديسكورد عشان تعرف متى يفتح التقديم من جديد.</p>
-        <a class="btn" id="closedDiscord" href="#" target="_blank" rel="noopener" data-i18n="contact.discord">ادخل ديسكورد المعرض</a>
+              <div class="field">
+                <label for="discord"><span data-i18n="careers.discord">يوزر ديسكورد</span> <span class="required">*</span></label>
+                <input id="discord" name="discord" maxlength="80" required autocomplete="off" dir="ltr" data-i18n-placeholder="careers.discordPh" placeholder="مثال: username" />
+                <small data-i18n="careers.discordHint">اكتب اسم المستخدم الذي يمكن للإدارة التواصل معك من خلاله.</small>
+              </div>
+
+              <div class="field">
+                <label for="age"><span data-i18n="careers.age">عمر المتقدم</span> <span class="required">*</span></label>
+                <input id="age" name="age" type="number" min="13" max="100" required data-i18n-placeholder="careers.agePh" placeholder="مثال: 20" />
+              </div>
+
+              <div class="field">
+                <label for="playtime"><span data-i18n="careers.playtime">عدد ساعات تواجدك يوميًا</span> <span class="required">*</span></label>
+                <select id="playtime" name="playtime" required>
+                  <option value="" data-i18n="careers.playtimePh">حدد عدد الساعات</option>
+                  <option value="lt2" data-i18n="careers.pt.lt2">أقل من ساعتين</option>
+                  <option value="2-4" data-i18n="careers.pt.2to4">2 - 4 ساعات</option>
+                  <option value="4-6" data-i18n="careers.pt.4to6">4 - 6 ساعات</option>
+                  <option value="gt6" data-i18n="careers.pt.gt6">أكثر من 6 ساعات</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="field-group">
+            <legend data-i18n="careers.group2">02 / الخبرات والمهارات</legend>
+            <div class="fields">
+              <div class="field">
+                <label for="experience"><span data-i18n="careers.experience">هل سبق لك العمل في معرض سيارات؟</span> <span class="required">*</span></label>
+                <select id="experience" name="experience" required>
+                  <option value="" data-i18n="careers.experiencePh">اختر الإجابة</option>
+                  <option value="yes" data-i18n="careers.exp.yes">نعم، لدي خبرة</option>
+                  <option value="no" data-i18n="careers.exp.no">لا، هذه أول تجربة</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="availability"><span data-i18n="careers.availability">الفترة المناسبة لدوامك</span> <span class="required">*</span></label>
+                <select id="availability" name="availability" required>
+                  <option value="" data-i18n="careers.availabilityPh">اختر الفترة</option>
+                  <option value="morning" data-i18n="careers.shift.morning">صباحية</option>
+                  <option value="evening" data-i18n="careers.shift.evening">مسائية</option>
+                  <option value="flexible" data-i18n="careers.shift.flexible">حسب الحاجة</option>
+                </select>
+              </div>
+
+              <div class="field full">
+                <label for="why"><span data-i18n="careers.why">ليش ودك تتوظف في NEXT CHAPTER MOTORS؟</span> <span class="required">*</span></label>
+                <textarea id="why" name="why" required maxlength="1200" minlength="20" data-i18n-placeholder="careers.whyPh" placeholder="اشرح سبب رغبتك بالعمل في المعرض... (20 حرفًا على الأقل)"></textarea>
+              </div>
+
+              <div class="field full">
+                <label for="skills"><span data-i18n="careers.skills">وش المهارات أو الخبرات اللي تقدر تقدمها للمعرض؟</span> <span class="required">*</span></label>
+                <textarea id="skills" name="skills" required maxlength="1200" minlength="15" data-i18n-placeholder="careers.skillsPh" placeholder="مثل: التعامل مع الزبائن، تسعير المركبات، التفاوض، تنظيم المعروض... (15 حرفًا على الأقل)"></textarea>
+              </div>
+
+              <div class="field full">
+                <label for="scenario"><span data-i18n="careers.scenario">عميل معترض على سعر مركبة، كيف تتعامل معه؟</span> <span class="required">*</span></label>
+                <textarea id="scenario" name="scenario" required maxlength="1200" minlength="15" data-i18n-placeholder="careers.scenarioPh" placeholder="اكتب ردك وطريقة تصرفك مع العميل... (15 حرفًا على الأقل)"></textarea>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="submit-row">
+            <button class="btn btn-primary btn-lg submit" type="submit" id="applySubmit" data-i18n="careers.submit">إرسال طلب التوظيف</button>
+            <span class="helper" data-i18n="careers.helper">سيتم مراجعة طلبك من قبل إدارة المعرض.</span>
+          </div>
+
+          <div role="status" aria-live="polite" id="applyMsg" class="alert"></div>
+        </form>
+
+        <div class="cclosed" id="closedBox" hidden>
+          <div class="cclosed-icon">🔒</div>
+          <h3 data-i18n="careers.closedTitle">التقديم مقفول حالياً</h3>
+          <p data-i18n="careers.closedText">تابعنا في ديسكورد عشان تعرف متى يفتح التقديم من جديد.</p>
+          <a class="btn btn-primary" id="closedDiscord" href="#" target="_blank" rel="noopener" data-i18n="contact.discord">ادخل ديسكورد المعرض</a>
+        </div>
       </div>
     </div>
   </main>
 
-  <footer class="footer">
-    <div class="shell">
-      <b>NEXT CHAPTER MOTORS</b>
-      <span data-i18n="careers.footerLine">معرض السيارات المستعملة • التوظيف</span>
-      <span class="quiet">© <span id="year">2026</span> NEXT CHAPTER MOTORS</span>
+  <footer class="site-footer careers-footer">
+    <div class="container footer-bottom">
+      <small>© <span id="year">2026</span> <span data-site-name>NEXT CHAPTER MOTORS</span> — <span data-i18n="footer.rights">جميع الحقوق محفوظة</span></small>
+      <small data-i18n="careers.footerLine">معرض السيارات المستعملة • التوظيف</small>
     </div>
   </footer>
 
-  <script src="/js/i18n.js?v=3"></script>
-  <script src="/js/careers.js?v=3"></script>
+  <script src="/js/i18n.js?v=4"></script>
+  <script src="/js/careers.js?v=4"></script>
 </body>
 </html>
