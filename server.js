@@ -478,6 +478,29 @@ app.get('/api/applications/status', (req, res) => {
 
 const lastApplyByIp = new Map();
 
+const PLAYTIME_LABELS = {
+  lt2: 'أقل من ساعتين',
+  '2-4': '2 - 4 ساعات',
+  '4-6': '4 - 6 ساعات',
+  gt6: 'أكثر من 6 ساعات'
+};
+const EXPERIENCE_LABELS = {
+  yes: 'نعم، لديه خبرة سابقة',
+  no: 'لا، أول تجربة'
+};
+const SHIFT_LABELS = {
+  morning: 'صباحية',
+  evening: 'مسائية',
+  flexible: 'حسب الحاجة'
+};
+const PLAYTIME_VALUES = Object.keys(PLAYTIME_LABELS);
+const EXPERIENCE_VALUES = Object.keys(EXPERIENCE_LABELS);
+const SHIFT_VALUES = Object.keys(SHIFT_LABELS);
+
+function labelOf(map, value) {
+  return map[value] || value || '';
+}
+
 async function notifyDiscordApplication(record) {
   const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
   if (!url) return;
@@ -488,21 +511,32 @@ async function notifyDiscordApplication(record) {
     inline
   });
 
+  const fields = [
+    field('الاسم', record.name, true),
+    field('ديسكورد', record.discord ? `@${String(record.discord).replace(/^@/, '')}` : '', true),
+    field('العمر', record.age, true),
+    field('ساعات التواجد', labelOf(PLAYTIME_LABELS, record.playtime), true),
+    field('خبرة سابقة', labelOf(EXPERIENCE_LABELS, record.experience), true),
+    field('فترة الدوام', labelOf(SHIFT_LABELS, record.availability), true)
+  ];
+
+  if (record.discordId) fields.push(field('آيدي ديسكورد', record.discordId, true));
+  if (record.contact) fields.push(field('التواصل', record.contact, true));
+
+  fields.push(
+    field('ليش يبي ينضم', record.why),
+    field('المهارات', record.skills),
+    field('موقف العميل', record.scenario)
+  );
+
+  if (record.about) fields.push(field('نبذة', record.about));
+
   const payload = {
     embeds: [
       {
         title: 'طلب تقديم جديد | NEXT CHAPTER MOTORS',
-        color: 0x0ea5e9,
-        fields: [
-          field('الاسم', record.name, true),
-          field('ديسكورد', record.discord ? `@${String(record.discord).replace(/^@/, '')}` : '', true),
-          field('العمر', record.age, true),
-          field('آيدي ديسكورد', record.discordId, true),
-          field('التواصل', record.contact, true),
-          field('أوقات التفرّغ', record.availability),
-          field('الخبرة', record.experience),
-          field('نبذة', record.about)
-        ],
+        color: 0xe34856,
+        fields,
         footer: { text: 'NEXT CHAPTER MOTORS — OUT LAW' },
         timestamp: record.createdAt
       }
@@ -533,23 +567,44 @@ app.post('/api/applications', async (req, res) => {
   const last = lastApplyByIp.get(ip) || 0;
   if (Date.now() - last < 20000) return res.status(429).json({ error: 'too_fast' });
 
-  const name = cleanText(req.body.name, 60);
-  const discord = cleanText(req.body.discord, 60);
-  if (name.length < 2 || discord.length < 2) {
+  const name = cleanText(req.body.name, 80);
+  const discord = cleanText(req.body.discord, 80);
+  const playtime = String(req.body.playtime || '').trim();
+  const experience = String(req.body.experience || '').trim();
+  const availability = String(req.body.availability || '').trim();
+  const why = cleanText(req.body.why, 1200);
+  const skills = cleanText(req.body.skills, 1200);
+  const scenario = cleanText(req.body.scenario, 1200);
+
+  const ageRaw = Number(req.body.age);
+
+  if (
+    name.length < 2 ||
+    discord.length < 2 ||
+    why.length < 20 ||
+    skills.length < 15 ||
+    scenario.length < 15 ||
+    !PLAYTIME_VALUES.includes(playtime) ||
+    !EXPERIENCE_VALUES.includes(experience) ||
+    !SHIFT_VALUES.includes(availability) ||
+    !Number.isFinite(ageRaw) ||
+    ageRaw < 13 ||
+    ageRaw > 100
+  ) {
     return res.status(400).json({ error: 'required' });
   }
 
-  const ageRaw = Number(req.body.age);
   const record = {
     id: crypto.randomUUID(),
     name,
     discord,
-    discordId: cleanText(req.body.discordId, 30),
-    age: Number.isFinite(ageRaw) && ageRaw >= 13 && ageRaw <= 80 ? Math.floor(ageRaw) : null,
-    experience: cleanText(req.body.experience, 400),
-    availability: cleanText(req.body.availability, 200),
-    about: cleanText(req.body.about, 800),
-    contact: cleanText(req.body.contact, 60),
+    age: Math.floor(ageRaw),
+    playtime,
+    experience,
+    availability,
+    why,
+    skills,
+    scenario,
     createdAt: new Date().toISOString()
   };
 

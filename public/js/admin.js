@@ -418,6 +418,20 @@ function appField(label, value) {
   return `<div class="app-field"><span>${label}</span><p>${escapeHtml(value)}</p></div>`;
 }
 
+const PLAYTIME_LABELS = {
+  lt2: 'أقل من ساعتين',
+  '2-4': '2 - 4 ساعات',
+  '4-6': '4 - 6 ساعات',
+  gt6: 'أكثر من 6 ساعات'
+};
+const EXPERIENCE_LABELS = { yes: 'خبرة سابقة', no: 'أول تجربة' };
+const SHIFT_LABELS = { morning: 'صباحية', evening: 'مسائية', flexible: 'حسب الحاجة' };
+
+function appLabel(map, value) {
+  if (!value) return '';
+  return map[value] || value;
+}
+
 function renderApplications() {
   const open = applications.open !== false;
   const items = Array.isArray(applications.items) ? applications.items : [];
@@ -441,6 +455,9 @@ function renderApplications() {
     .map((item) => {
       const initial = escapeHtml((item.name || '?').trim().charAt(0).toUpperCase() || '?');
       const discord = escapeHtml(String(item.discord || '').replace(/^@/, ''));
+      const playtime = appLabel(PLAYTIME_LABELS, item.playtime);
+      const experience = appLabel(EXPERIENCE_LABELS, item.experience);
+      const shift = appLabel(SHIFT_LABELS, item.availability);
 
       return `
         <article class="app-item">
@@ -462,13 +479,17 @@ function renderApplications() {
 
           <div class="app-meta">
             ${item.age ? `<span class="pill-tag">العمر: ${escapeHtml(item.age)}</span>` : ''}
+            ${playtime ? `<span class="pill-tag">${escapeHtml(playtime)}</span>` : ''}
+            ${shift ? `<span class="pill-tag">${escapeHtml(shift)}</span>` : ''}
             ${item.discordId ? `<span class="pill-tag" dir="ltr">ID: ${escapeHtml(item.discordId)}</span>` : ''}
             ${item.contact ? `<span class="pill-tag" dir="ltr">${escapeHtml(item.contact)}</span>` : ''}
           </div>
 
           <div class="app-fields">
-            ${appField('أوقات التفرّغ', item.availability)}
-            ${appField('الخبرة', item.experience)}
+            ${appField('خبرة سابقة', experience)}
+            ${appField('ليش يبي ينضم', item.why)}
+            ${appField('المهارات', item.skills)}
+            ${appField('موقف العميل', item.scenario)}
             ${appField('نبذة', item.about)}
           </div>
         </article>`;

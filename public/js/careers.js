@@ -3,7 +3,6 @@
    ========================================================= */
 
 const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 const state = {
   open: true,
@@ -12,14 +11,13 @@ const state = {
 
 function applySettings() {
   const s = state.settings || {};
-  $$('[data-site-name]').forEach((el) => {
+  document.querySelectorAll('[data-site-name]').forEach((el) => {
     el.textContent = s.name || 'NEXT CHAPTER MOTORS';
   });
 
   const discord = s.discord || 'https://discord.gg/outlaw';
-  $$('#closedDiscord').forEach((el) => {
-    el.href = discord;
-  });
+  const closedDiscord = $('#closedDiscord');
+  if (closedDiscord) closedDiscord.href = discord;
 
   const year = $('#year');
   if (year) year.textContent = new Date().getFullYear();
@@ -27,6 +25,7 @@ function applySettings() {
 
 function applyStatus() {
   const open = state.open;
+
   const badge = $('#appStatus');
   if (badge) badge.classList.toggle('is-closed', !open);
 
@@ -38,6 +37,14 @@ function applyStatus() {
 
   const closed = $('#closedBox');
   if (closed) closed.hidden = open;
+
+  if (!open) {
+    const msg = $('#applyMsg');
+    if (msg) {
+      msg.className = 'alert';
+      msg.textContent = '';
+    }
+  }
 }
 
 async function loadStatus() {
@@ -55,38 +62,59 @@ function showMessage(message, type) {
   const el = $('#applyMsg');
   if (!el) return;
   el.textContent = message;
-  el.className = `cmsg ${type || ''}`.trim();
-  el.hidden = !message;
+  el.className = `alert${message ? ' show' : ''}${type ? ' ' + type : ''}`;
+  if (message) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function payloadFromForm(form) {
+  const get = (name) => {
+    const el = form.elements.namedItem(name);
+    return el ? String(el.value || '').trim() : '';
+  };
+
+  return {
+    name: get('character'),
+    discord: get('discord'),
+    age: get('age') || null,
+    playtime: get('playtime'),
+    experience: get('experience'),
+    availability: get('availability'),
+    why: get('why'),
+    skills: get('skills'),
+    scenario: get('scenario')
+  };
 }
 
 async function submitApplication(event) {
   event.preventDefault();
+
   if (!state.open) {
     applyStatus();
     return;
   }
 
-  const name = $('#a-name').value.trim();
-  const discord = $('#a-discord').value.trim();
+  const form = $('#applyForm');
+  if (!form.reportValidity()) return;
 
-  if (name.length < 2 || discord.length < 2) {
-    showMessage(I18N.t('careers.required'), 'error');
+  const payload = payloadFromForm(form);
+
+  if (
+    payload.name.length < 2 ||
+    payload.discord.length < 2 ||
+    payload.why.length < 20 ||
+    payload.skills.length < 15 ||
+    payload.scenario.length < 15 ||
+    !payload.playtime ||
+    !payload.experience ||
+    !payload.availability
+  ) {
+    showMessage(I18N.t('careers.requiredFields'), 'error');
     return;
   }
 
-  const payload = {
-    name,
-    discord,
-    discordId: $('#a-discordId').value.trim(),
-    age: $('#a-age').value.trim() || null,
-    contact: $('#a-contact').value.trim(),
-    availability: $('#a-availability').value.trim(),
-    experience: $('#a-experience').value.trim(),
-    about: $('#a-about').value.trim()
-  };
-
   const btn = $('#applySubmit');
-  const original = btn.textContent;
   btn.disabled = true;
   btn.textContent = I18N.t('careers.sending');
   showMessage('', '');
@@ -100,8 +128,7 @@ async function submitApplication(event) {
     const data = await res.json().catch(() => ({}));
 
     if (res.status === 201) {
-      $('#applyForm').reset();
-      $('#applyForm').hidden = true;
+      form.reset();
       showMessage(I18N.t('careers.success'), 'success');
       return;
     }
@@ -115,7 +142,7 @@ async function submitApplication(event) {
       return;
     }
     if (res.status === 400) {
-      showMessage(I18N.t('careers.required'), 'error');
+      showMessage(I18N.t('careers.requiredFields'), 'error');
       return;
     }
     showMessage(I18N.t('careers.error'), 'error');
@@ -123,7 +150,7 @@ async function submitApplication(event) {
     showMessage(I18N.t('careers.error'), 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = original;
+    btn.textContent = I18N.t('careers.submit');
   }
 }
 
