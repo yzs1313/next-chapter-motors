@@ -362,7 +362,6 @@ button { font: inherit; cursor: pointer; }
   gap: 2px;
 }
 .hero-stats dt .plus { color: var(--sky-500); font-size: 22px; }
-.hero-stats dt .star { color: #f59e0b; font-size: 20px; margin-inline-start: 3px; }
 .hero-stats dd { margin: 7px 0 0; color: var(--muted); font-size: 13.5px; font-weight: 500; }
 
 .hero-visual { position: relative; }
@@ -395,10 +394,6 @@ button { font: inherit; cursor: pointer; }
   gap: 2px;
   animation: floaty 5s ease-in-out infinite;
 }
-.float-rating { inset-block-start: 20px; inset-inline-start: -18px; }
-.float-rating .stars { color: #f59e0b; letter-spacing: 2px; font-size: 13px; }
-.float-rating small { color: var(--muted); font-size: 11px; }
-.float-rating strong { font-size: 15px; }
 .float-live {
   inset-block-end: 22px;
   inset-inline-end: -14px;
@@ -1029,7 +1024,6 @@ button { font: inherit; cursor: pointer; }
   .search input { width: 100%; }
   .search { width: 100%; }
   .select { width: 100%; }
-  .float-rating { inset-inline-start: 8px; }
   .float-live { inset-inline-end: 8px; }
   .footer-grid { grid-template-columns: 1fr; }
   .btn { padding: 11px 20px; }

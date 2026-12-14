@@ -89,8 +89,6 @@ const DICT = {
     'hero.cta2': 'تواصل معنا',
     'stats.available': 'سيارة متوفرة',
     'stats.clients': 'عميل سعيد',
-    'stats.rating': 'تقييم اللاعبين',
-    'hero.card1': 'تقييم العملاء',
     'hero.card2': 'مفتوح الآن',
 
     'showroom.eyebrow': 'صالة العرض',
@@ -239,8 +237,6 @@ const DICT = {
     'hero.cta2': 'Contact Us',
     'stats.available': 'Cars available',
     'stats.clients': 'Happy clients',
-    'stats.rating': 'Player rating',
-    'hero.card1': 'Customer rating',
     'hero.card2': 'Open now',
 
     'showroom.eyebrow': 'Showroom',
