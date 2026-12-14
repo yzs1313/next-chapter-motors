@@ -1103,8 +1103,10 @@ body:not(.admin-body) .ticker-track span::after { color: var(--sky-400); }
 /* Sections, toolbar, cards */
 body:not(.admin-body) .section-soft { background: #0b0e14; }
 body:not(.admin-body) .chip { background: #12151b; }
+body:not(.admin-body) .chip.is-active { background: var(--grad); color: #fff; border-color: transparent; }
 body:not(.admin-body) .search,
 body:not(.admin-body) .select { background: #12151b; }
+body:not(.admin-body) .search input::placeholder { color: #6d8598; }
 body:not(.admin-body) .car-card { background: #12151b; }
 body:not(.admin-body) .car-card:hover { border-color: #2b5876; }
 body:not(.admin-body) .car-media { background: linear-gradient(135deg, #16212c, #0b0e13); }
