@@ -4,6 +4,7 @@
 
 const state = {
   cars: [],
+  streams: [],
   settings: {},
   stats: { available: 0, total: 0, sold: 0 },
   category: 'all',
@@ -50,14 +51,16 @@ function escapeHtml(str) {
 
 async function loadData() {
   try {
-    const [settingsRes, carsRes, statsRes, applyRes] = await Promise.all([
+    const [settingsRes, carsRes, statsRes, applyRes, streamsRes] = await Promise.all([
       fetch('/api/settings').then((r) => r.json()),
       fetch('/api/cars').then((r) => r.json()),
       fetch('/api/stats').then((r) => r.json()),
-      fetch('/api/applications/status').then((r) => r.json()).catch(() => ({ open: true }))
+      fetch('/api/applications/status').then((r) => r.json()).catch(() => ({ open: true })),
+      fetch('/api/streams').then((r) => (r.ok ? r.json() : [])).catch(() => [])
     ]);
     state.settings = settingsRes || {};
     state.cars = Array.isArray(carsRes) ? carsRes : [];
+    state.streams = Array.isArray(streamsRes) ? streamsRes : [];
     state.stats = statsRes || { available: state.cars.length };
     state.applyOpen = applyRes ? applyRes.open !== false : true;
   } catch (err) {
@@ -125,6 +128,58 @@ function buildTicker() {  const track = $('#tickerTrack');
     : ['Zentorno', 'Adder', 'Sultan RS', 'Elegy RH8', 'Dominator', 'Insurgent'];
   const line = names.concat(names);
   track.innerHTML = line.map((n) => `<span>${escapeHtml(n)}</span>`).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Streams                                                             */
+/* ------------------------------------------------------------------ */
+
+const PLATFORM_NAMES = {
+  twitch: 'Twitch',
+  youtube: 'YouTube',
+  kick: 'Kick',
+  tiktok: 'TikTok',
+  other: 'Other'
+};
+
+function renderStreams() {
+  const section = $('#streams');
+  const grid = $('#streamsGrid');
+  if (!section || !grid) return;
+
+  const list = Array.isArray(state.streams) ? state.streams.slice() : [];
+  const navLink = $('#navStreams');
+
+  if (!list.length) {
+    section.hidden = true;
+    if (navLink) navLink.hidden = true;
+    grid.innerHTML = '';
+    return;
+  }
+
+  section.hidden = false;
+  if (navLink) navLink.hidden = false;
+
+  list.sort((a, b) => Number(Boolean(b.live)) - Number(Boolean(a.live)));
+
+  grid.innerHTML = list
+    .map((stream) => {
+      const platform = stream.platform || 'other';
+      const live = Boolean(stream.live);
+      const channel = String(stream.channel || '').replace(/^@/, '');
+      const label = platform === 'other' ? I18N.t('streams.other') : PLATFORM_NAMES[platform] || platform;
+      return `
+        <article class="stream-card${live ? ' is-live' : ''}">
+          <div class="stream-head">
+            <span class="stream-platform platform-${escapeHtml(platform)}">${escapeHtml(label)}</span>
+            <span class="stream-state${live ? ' is-on' : ''}"><span class="dot"></span>${I18N.t(live ? 'streams.live' : 'streams.offline')}</span>
+          </div>
+          <h3>${escapeHtml(stream.title)}</h3>
+          ${channel ? `<p class="stream-channel" dir="ltr">@${escapeHtml(channel)}</p>` : ''}
+          <a class="btn btn-outline btn-sm" href="${escapeHtml(stream.url)}" target="_blank" rel="noopener">${I18N.t('streams.watch')} ↗</a>
+        </article>`;
+    })
+    .join('');
 }
 
 /* ------------------------------------------------------------------ */
@@ -409,6 +464,7 @@ function wireUI() {
     applyJobsStatus();
     buildTicker();
     renderCars();
+    renderStreams();
     if (state.openCarId) openModal(state.openCarId);
   });
 }
@@ -425,6 +481,7 @@ async function boot() {
   applyJobsStatus();
   buildTicker();
   renderCars();
+  renderStreams();
   startCounters();
 
   const yearEl = $('#year');

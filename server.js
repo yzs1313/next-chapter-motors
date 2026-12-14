@@ -26,6 +26,7 @@ const CARS_FILE = path.join(DATA_DIR, 'cars.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const ADMINS_FILE = path.join(DATA_DIR, 'admins.json');
 const APPLICATIONS_FILE = path.join(DATA_DIR, 'applications.json');
+const STREAMS_FILE = path.join(DATA_DIR, 'streams.json');
 
 /* ------------------------------------------------------------------ */
 /* Storage helpers                                                     */
@@ -457,6 +458,11 @@ app.get('/api/cars', (req, res) => {
   res.json(cars);
 });
 
+app.get('/api/streams', (req, res) => {
+  const streams = readJSON(STREAMS_FILE, []);
+  res.json(Array.isArray(streams) ? streams : []);
+});
+
 app.get('/api/stats', (req, res) => {
   const cars = readJSON(CARS_FILE, []);
   const available = cars.filter((c) => !c.sold && Number(c.stock) !== 0);
@@ -668,6 +674,55 @@ app.delete('/api/cars/:id', requireAdmin, async (req, res) => {
   const next = cars.filter((c) => c.id !== req.params.id);
   if (next.length === cars.length) return res.status(404).json({ error: 'not_found' });
   await writeJSON(CARS_FILE, next);
+  res.json({ ok: true });
+});
+
+/* Streams ------------------------------------------------------------ */
+
+const STREAM_PLATFORMS = ['twitch', 'youtube', 'kick', 'tiktok', 'other'];
+
+function sanitizeStream(input) {
+  const platform = String(input.platform || 'other').trim().toLowerCase();
+  return {
+    title: String(input.title || '').trim().slice(0, 100),
+    platform: STREAM_PLATFORMS.includes(platform) ? platform : 'other',
+    channel: String(input.channel || '').trim().slice(0, 60),
+    url: String(input.url || '').trim().slice(0, 500),
+    live: Boolean(input.live)
+  };
+}
+
+app.post('/api/streams', requireAdmin, async (req, res) => {
+  const stream = sanitizeStream(req.body);
+  if (!stream.title) return res.status(400).json({ error: 'title_required' });
+  if (!/^https?:\/\/.+/i.test(stream.url)) return res.status(400).json({ error: 'url_required' });
+  const streams = readJSON(STREAMS_FILE, []);
+  const list = Array.isArray(streams) ? streams : [];
+  const record = { id: crypto.randomUUID(), ...stream, createdAt: new Date().toISOString() };
+  list.unshift(record);
+  await writeJSON(STREAMS_FILE, list);
+  res.status(201).json(record);
+});
+
+app.put('/api/streams/:id', requireAdmin, async (req, res) => {
+  const streams = readJSON(STREAMS_FILE, []);
+  const list = Array.isArray(streams) ? streams : [];
+  const index = list.findIndex((s) => s.id === req.params.id);
+  if (index === -1) return res.status(404).json({ error: 'not_found' });
+  const stream = sanitizeStream(req.body);
+  if (!stream.title) return res.status(400).json({ error: 'title_required' });
+  if (!/^https?:\/\/.+/i.test(stream.url)) return res.status(400).json({ error: 'url_required' });
+  list[index] = { ...list[index], ...stream, updatedAt: new Date().toISOString() };
+  await writeJSON(STREAMS_FILE, list);
+  res.json(list[index]);
+});
+
+app.delete('/api/streams/:id', requireAdmin, async (req, res) => {
+  const streams = readJSON(STREAMS_FILE, []);
+  const list = Array.isArray(streams) ? streams : [];
+  const next = list.filter((s) => s.id !== req.params.id);
+  if (next.length === list.length) return res.status(404).json({ error: 'not_found' });
+  await writeJSON(STREAMS_FILE, next);
   res.json({ ok: true });
 });
 

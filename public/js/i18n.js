@@ -12,6 +12,7 @@ const DICT = {
     'nav.admin': 'لوحة الإدارة',
     'nav.browse': 'تصفح السيارات',
     'nav.careers': 'التوظيف',
+    'nav.streams': 'البثوث',
 
     'jobs.eyebrow': 'انضم لفريقنا',
     'jobs.title': 'نبغى ناس تعشق التفاصيل',
@@ -19,6 +20,14 @@ const DICT = {
     'jobs.cta': 'قدّم على الوظيفة',
     'jobs.statusOpen': 'التقديم مفتوح',
     'jobs.statusClosed': 'التقديم مقفول',
+
+    'streams.eyebrow': 'البثوث',
+    'streams.title': 'تابع بثوث الفريق',
+    'streams.sub': 'قنوات البث الرسمية للمعرض — شاهد المزادات والجولات مباشرة.',
+    'streams.live': 'مباشر الآن',
+    'streams.offline': 'غير مباشر',
+    'streams.watch': 'شاهد البث',
+    'streams.other': 'أخرى',
 
     'careers.title': 'التقديم على وظائف المعرض',
     'careers.back': 'رجوع للمعرض',
@@ -160,6 +169,7 @@ const DICT = {
     'nav.admin': 'Admin Panel',
     'nav.browse': 'Browse Cars',
     'nav.careers': 'Careers',
+    'nav.streams': 'Streams',
 
     'jobs.eyebrow': 'Join the team',
     'jobs.title': 'We want people who love the details',
@@ -167,6 +177,14 @@ const DICT = {
     'jobs.cta': 'Apply for the job',
     'jobs.statusOpen': 'Applications open',
     'jobs.statusClosed': 'Applications closed',
+
+    'streams.eyebrow': 'Streams',
+    'streams.title': 'Watch our team live',
+    'streams.sub': 'Official showroom channels — watch auctions and cruises live.',
+    'streams.live': 'Live now',
+    'streams.offline': 'Offline',
+    'streams.watch': 'Watch stream',
+    'streams.other': 'Other',
 
     'careers.title': 'Showroom job application',
     'careers.back': 'Back to showroom',

@@ -9,6 +9,15 @@ let me = null;
 let cars = [];
 let settings = {};
 let applications = { open: true, items: [] };
+let streams = [];
+
+const PLATFORM_LABELS = {
+  twitch: 'Twitch',
+  youtube: 'YouTube',
+  kick: 'Kick',
+  tiktok: 'TikTok',
+  other: 'أخرى'
+};
 
 const CAT_LABELS = {
   a: 'كلاس A',
@@ -148,7 +157,7 @@ async function init() {
   }
 
   wireAdmin();
-  await Promise.all([loadCars(), loadSettings(), loadApplications()]);
+  await Promise.all([loadCars(), loadSettings(), loadApplications(), loadStreams()]);
 }
 
 function showLogin(message, isError = false) {
@@ -334,6 +343,168 @@ async function deleteCar(id) {
     await loadCars();
   } catch (err) {
     toast('تعذر الحذف: ' + err.message, 'error');
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Streams                                                             */
+/* ------------------------------------------------------------------ */
+
+async function loadStreams() {
+  try {
+    streams = await api('/api/streams');
+  } catch (_) {
+    streams = [];
+  }
+  renderStreams();
+}
+
+function renderStreams() {
+  const tbody = $('#streamsTableBody');
+  const empty = $('#streamsEmpty');
+  if (!tbody) return;
+
+  if (!Array.isArray(streams)) streams = [];
+
+  if (!streams.length) {
+    tbody.innerHTML = '';
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+
+  tbody.innerHTML = streams
+    .map((stream) => {
+      const platform = PLATFORM_LABELS[stream.platform] || stream.platform || 'أخرى';
+      const live = Boolean(stream.live);
+      const channel = String(stream.channel || '').replace(/^@/, '');
+      return `
+        <tr data-id="${escapeHtml(stream.id)}">
+          <td>
+            <div class="stream-cell">
+              <strong>${escapeHtml(stream.title)}</strong>
+              <small>${escapeHtml(formatAppDate(stream.createdAt))}</small>
+            </div>
+          </td>
+          <td><span class="platform-tag platform-${escapeHtml(stream.platform || 'other')}">${escapeHtml(platform)}</span></td>
+          <td><span class="stream-channel" dir="ltr">${channel ? '@' + escapeHtml(channel) : '—'}</span></td>
+          <td>${live ? '<span class="tag red">مباشر الآن</span>' : '<span class="tag gray">غير مباشر</span>'}</td>
+          <td>
+            <div class="row-actions">
+              <button class="mini-btn" type="button" data-toggle-live="${escapeHtml(stream.id)}" title="${live ? 'إيقاف البث المباشر' : 'تشغيل كبث مباشر'}">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+              </button>
+              <button class="mini-btn" type="button" data-edit-stream="${escapeHtml(stream.id)}" title="تعديل">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button class="mini-btn danger" type="button" data-delete-stream="${escapeHtml(stream.id)}" title="حذف">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>`;
+    })
+    .join('');
+}
+
+function openStreamForm(stream = null) {
+  $('#streamForm').reset();
+  $('#st-id').value = stream ? stream.id : '';
+  $('#streamFormTitle').textContent = stream ? 'تعديل البث' : 'إضافة بث';
+
+  if (stream) {
+    $('#st-title').value = stream.title || '';
+    $('#st-platform').value = stream.platform || 'other';
+    $('#st-channel').value = stream.channel || '';
+    $('#st-url').value = stream.url || '';
+    $('#st-live').checked = Boolean(stream.live);
+  }
+
+  $('#streamFormModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('#st-title').focus(), 50);
+}
+
+function closeStreamForm() {
+  $('#streamFormModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function streamPayload() {
+  return {
+    title: $('#st-title').value.trim(),
+    platform: $('#st-platform').value,
+    channel: $('#st-channel').value.trim(),
+    url: $('#st-url').value.trim(),
+    live: $('#st-live').checked
+  };
+}
+
+async function saveStream(event) {
+  event.preventDefault();
+  const id = $('#st-id').value;
+  const payload = streamPayload();
+
+  if (!payload.title) {
+    toast('اكتب اسم البث', 'error');
+    return;
+  }
+  if (!/^https?:\/\/.+/i.test(payload.url)) {
+    toast('اكتب رابط بث صحيح يبدأ بـ http', 'error');
+    return;
+  }
+
+  const btn = $('#streamSaveBtn');
+  btn.disabled = true;
+  try {
+    if (id) {
+      await api(`/api/streams/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('تم تحديث البث');
+    } else {
+      await api('/api/streams', { method: 'POST', body: JSON.stringify(payload) });
+      toast('تمت إضافة البث');
+    }
+    closeStreamForm();
+    await loadStreams();
+  } catch (err) {
+    toast('صار خطأ: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteStream(id) {
+  const stream = streams.find((s) => s.id === id);
+  if (!stream) return;
+  if (!confirm(`متأكد تبي تحذف بث "${stream.title}"؟`)) return;
+  try {
+    await api(`/api/streams/${id}`, { method: 'DELETE' });
+    streams = streams.filter((s) => s.id !== id);
+    renderStreams();
+    toast('تم حذف البث');
+  } catch (err) {
+    toast('تعذر الحذف: ' + err.message, 'error');
+  }
+}
+
+async function toggleStreamLive(id) {
+  const stream = streams.find((s) => s.id === id);
+  if (!stream) return;
+  const payload = {
+    title: stream.title,
+    platform: stream.platform,
+    channel: stream.channel,
+    url: stream.url,
+    live: !stream.live
+  };
+  try {
+    const updated = await api(`/api/streams/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+    const index = streams.findIndex((s) => s.id === id);
+    if (index !== -1) streams[index] = updated;
+    renderStreams();
+    toast(updated.live ? 'تم تشغيل البث المباشر' : 'تم إيقاف البث المباشر');
+  } catch (err) {
+    toast('تعذر التحديث: ' + err.message, 'error');
   }
 }
 
@@ -587,6 +758,7 @@ function wireAdmin() {
   // nav
   const titles = {
     cars: ['السيارات', 'أضف وعدّل سيارات المعرض'],
+    streams: ['البثوث', 'أضف وعدّل قنوات البث الظاهرة في الموقع'],
     applications: ['التقديمات', 'افتح أو اقفل التقديم وراجع طلبات اللاعبين'],
     settings: ['إعدادات الموقع', 'بيانات التواصل والمحتوى العام']
   };
@@ -595,10 +767,12 @@ function wireAdmin() {
       const view = btn.dataset.view;
       $$('.admin-nav-item[data-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
       $('#view-cars').hidden = view !== 'cars';
+      $('#view-streams').hidden = view !== 'streams';
       $('#view-applications').hidden = view !== 'applications';
       $('#view-settings').hidden = view !== 'settings';
       $('#adminTitle').textContent = titles[view][0];
       $('#adminSubtitle').textContent = titles[view][1];
+      if (view === 'streams') loadStreams();
       if (view === 'applications') loadApplications();
     });
   });
@@ -609,6 +783,22 @@ function wireAdmin() {
   $('#appsList').addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-app]');
     if (delBtn) deleteApplication(delBtn.dataset.deleteApp);
+  });
+
+  // streams
+  $('#addStreamBtn').addEventListener('click', () => openStreamForm());
+  $('#streamForm').addEventListener('submit', saveStream);
+  $$('[data-close-stream]').forEach((el) => el.addEventListener('click', closeStreamForm));
+  $('#streamsTableBody').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit-stream]');
+    const delBtn = e.target.closest('[data-delete-stream]');
+    const liveBtn = e.target.closest('[data-toggle-live]');
+    if (editBtn) {
+      const stream = streams.find((s) => s.id === editBtn.dataset.editStream);
+      if (stream) openStreamForm(stream);
+    }
+    if (delBtn) deleteStream(delBtn.dataset.deleteStream);
+    if (liveBtn) toggleStreamLive(liveBtn.dataset.toggleLive);
   });
 
   // logout
@@ -633,6 +823,7 @@ function wireAdmin() {
   $$('[data-close-form]').forEach((el) => el.addEventListener('click', closeCarForm));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#carFormModal').hidden) closeCarForm();
+    if (e.key === 'Escape' && !$('#streamFormModal').hidden) closeStreamForm();
   });
 
   // settings

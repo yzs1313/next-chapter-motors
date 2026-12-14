@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=2" />
+  <link rel="stylesheet" href="/css/styles.css?v=3" />
   <script src="/js/protect.js"></script>
-  <link rel="stylesheet" href="/css/admin.css" />
+  <link rel="stylesheet" href="/css/admin.css?v=3" />
 </head>
 <body class="admin-body">
 
@@ -26,7 +26,7 @@
     <div class="login-card">
       <span class="brand-mark lg has-logo"><img src="/assets/logo.webp" alt="NEXT CHAPTER MOTORS" onerror="this.parentElement.textContent='NC'" /></span>
       <h1>لوحة الإدارة</h1>
-      <p>سجّل دخولك بحساب ديسكورد لإدارة <strong id="loginBrandName">NEXT CHAPTER MOTORS</strong> — السيارات والإعدادات.</p>
+      <p>سجّل دخولك بحساب ديسكورد لإدارة <strong id="loginBrandName">NEXT CHAPTER MOTORS</strong> — السيارات والبثوث والإعدادات.</p>
       <p class="hint" id="roleHint" hidden>الدخول متاح فقط لأصحاب <strong>رتبة الإدارة</strong> في سيرفر ديسكورد.</p>
 
       <div class="alert" id="loginAlert" hidden></div>
@@ -71,6 +71,10 @@
         <button class="admin-nav-item is-active" data-view="cars">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13h13l3-4h2v4l-2 6H5l-2-6Z"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/></svg>
           السيارات
+        </button>
+        <button class="admin-nav-item" data-view="streams">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg>
+          البثوث
         </button>
         <button class="admin-nav-item" data-view="applications">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
@@ -157,6 +161,38 @@
             </table>
           </div>
           <div class="table-empty" id="carsEmpty" hidden>ما فيه سيارات بعد. ابدأ بإضافة أول سيارة.</div>
+        </div>
+      </section>
+
+      <!-- ============ STREAMS VIEW ============ -->
+      <section class="admin-view" id="view-streams" hidden>
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div>
+              <h2>قائمة البثوث</h2>
+              <p>أضف قنوات البث اللي تظهر للاعبين في الموقع العام.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addStreamBtn" type="button">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+              إضافة بث
+            </button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>البث</th>
+                  <th>المنصة</th>
+                  <th>القناة</th>
+                  <th>الحالة</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="streamsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="table-empty" id="streamsEmpty" hidden>ما فيه بثوث بعد. ابدأ بإضافة أول بث.</div>
         </div>
       </section>
 
@@ -357,8 +393,64 @@
     </div>
   </div>
 
+  <!-- ============ STREAM FORM MODAL ============ -->
+  <div class="modal admin-modal" id="streamFormModal" hidden>
+    <div class="modal-backdrop" data-close-stream></div>
+    <div class="modal-card form-card" role="dialog" aria-modal="true">
+      <button class="modal-close" type="button" data-close-stream aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <form id="streamForm">
+        <div class="form-head">
+          <h2 id="streamFormTitle">إضافة بث</h2>
+          <p>اربط قناة البث وستظهر في قسم البثوث بالموقع.</p>
+        </div>
+
+        <div class="form-body">
+          <input type="hidden" id="st-id" />
+          <div class="form-grid">
+            <label class="field field-full">
+              <span>اسم البث *</span>
+              <input type="text" id="st-title" required maxlength="100" placeholder="مثال: بث المزاد الأسبوعي" />
+            </label>
+            <label class="field">
+              <span>المنصة</span>
+              <select id="st-platform">
+                <option value="twitch">Twitch</option>
+                <option value="youtube">YouTube</option>
+                <option value="kick">Kick</option>
+                <option value="tiktok">TikTok</option>
+                <option value="other" selected>أخرى</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>اسم القناة</span>
+              <input type="text" id="st-channel" maxlength="60" dir="ltr" placeholder="outlaw_live" />
+            </label>
+            <label class="field field-full">
+              <span>رابط البث *</span>
+              <input type="url" id="st-url" required dir="ltr" placeholder="https://twitch.tv/..." />
+            </label>
+            <div class="field check-field">
+              <label class="switch">
+                <input type="checkbox" id="st-live" />
+                <span class="switch-track"></span>
+                <span>البث شغّال الآن</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-foot">
+          <button type="button" class="btn btn-ghost" data-close-stream>إلغاء</button>
+          <button type="submit" class="btn btn-primary" id="streamSaveBtn">حفظ البث</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
-  <script src="/js/admin.js"></script>
+  <script src="/js/admin.js?v=3"></script>
 </body>
 </html>
