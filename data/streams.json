@@ -5,7 +5,8 @@
     "platform": "kick",
     "channel": "zl-b",
     "url": "https://kick.com/zl-b",
-    "live": true,
-    "createdAt": "2026-12-19T09:50:09.549Z"
+    "live": false,
+    "createdAt": "2026-12-19T09:50:09.549Z",
+    "updatedAt": "2026-12-20T10:09:54.260Z"
   }
 ]
