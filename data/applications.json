@@ -2,6 +2,19 @@
   "open": true,
   "items": [
     {
+      "id": "21c35e25-102e-4568-bb95-5d341b93a3a7",
+      "name": "LOTFE ALenzi",
+      "discord": "b_z_",
+      "age": 20,
+      "playtime": "4-6",
+      "experience": "no",
+      "availability": "flexible",
+      "why": "لمساعدة الشباب في المعرض + شغفي للعمل",
+      "skills": "حسن التعامل , مفاوض جيد , و لدي انضباط عالي للنفس",
+      "scenario": "الرد باحترام وثقة بان مركباتنا المعروضة في المعرض هي الأفضل في السوق من ناحية السعر و الامكانيات",
+      "createdAt": "2026-12-30T13:26:12.766Z"
+    },
+    {
       "id": "939f3c8a-73cf-40a0-8e5d-04b58d538f2a",
       "name": "Mohammed MD",
       "discord": "m_d3",
