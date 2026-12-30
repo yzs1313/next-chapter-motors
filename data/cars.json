@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "9c0c3eea-aa15-47ed-b6dd-0cf4122962b5",
+    "name": "CUSTOM SULTAN2C",
+    "category": "a",
+    "price": 550000,
+    "speed": 250,
+    "accel": 10,
+    "seats": 4,
+    "image": "https://cdn.discordapp.com/attachments/1447708984134992054/1587796289440194560/58270C2D-DC70-4FCF-9F43-57962F85D133.png?ex=6b363e07&is=6b34ec87&hm=89f43362ca00c85bd9ac82f370f505694979c56289113317af4c49a2bae02dbf&",
+    "featured": true,
+    "sold": false,
+    "stock": 1,
+    "descAr": "سياره كلاس A معدله جامده",
+    "descEn": "A really cool, modified A-Class car.",
+    "createdAt": "2026-12-30T11:38:14.952Z"
+  }
+]
