@@ -1,5 +1,21 @@
 [
   {
+    "id": "828b795e-9657-4375-904b-a8bd50640611",
+    "name": "CUSTOM ASTERO PERS",
+    "category": "b",
+    "price": 120000,
+    "speed": 0,
+    "accel": 0,
+    "seats": 4,
+    "image": "https://cdn.discordapp.com/attachments/1447708984134992054/1587800049864409099/7061096D-B7A6-4150-8ED8-AB116DA39014.png?ex=6b364187&is=6b34f007&hm=686030ff7ba501bab5716da97c22ac79854c697de8c34e650c7a80d850004b07&",
+    "featured": true,
+    "sold": false,
+    "stock": 1,
+    "descAr": "",
+    "descEn": "",
+    "createdAt": "2026-12-30T11:51:29.590Z"
+  },
+  {
     "id": "ef929da5-9331-49a9-b5b1-d0575b148fbc",
     "name": "CUSTOM SULTAN RSX",
     "category": "b",
