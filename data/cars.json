@@ -1,5 +1,21 @@
 [
   {
+    "id": "479655ee-9103-4a81-bfc8-f885db9ef868",
+    "name": "CUSTOM GBBISONSTX",
+    "category": "c",
+    "price": 53000,
+    "speed": 0,
+    "accel": 0,
+    "seats": 2,
+    "image": "https://cdn.discordapp.com/attachments/1447708984134992054/1587801010460692580/E9EE35C5-73CA-4E5E-9678-5C243B71ACFA.png?ex=6b36426c&is=6b34f0ec&hm=00d8d1de4a1c4cf8c05afbf9e13a99fd98c88dc1a91aacc5b69c367aa9693c5f&",
+    "featured": false,
+    "sold": false,
+    "stock": 1,
+    "descAr": "",
+    "descEn": "",
+    "createdAt": "2026-12-30T11:55:21.820Z"
+  },
+  {
     "id": "31a23fc6-137f-41f5-9998-c2cb8743c172",
     "name": "CUSTOM  COMET S1T",
     "category": "b",
