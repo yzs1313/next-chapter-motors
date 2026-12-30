@@ -2,6 +2,19 @@
   "open": true,
   "items": [
     {
+      "id": "ee1940f3-020a-4000-a2ed-300b245761c6",
+      "name": "Faisal AlMutairi",
+      "discord": "24.dr",
+      "age": 18,
+      "playtime": "gt6",
+      "experience": "no",
+      "availability": "morning",
+      "why": "أرغب بالانضمام إلى NEXT CHAPTER MOTORS لأنها فرصة لتطوير مهاراتي واكتساب خبرة",
+      "skills": "أمتلك مهارات التواصل الفعال مع العملاء وحسن التعامل والاقناع والقدرة على العمل",
+      "scenario": "اتعامل مع العميل بكل هدوء واحترافية وأستمع إلى اعتراضه وأتفهم وجهة نظره ثم أوضح له مميزات المركبة",
+      "createdAt": "2026-12-30T13:34:13.113Z"
+    },
+    {
       "id": "21c35e25-102e-4568-bb95-5d341b93a3a7",
       "name": "LOTFE ALenzi",
       "discord": "b_z_",
