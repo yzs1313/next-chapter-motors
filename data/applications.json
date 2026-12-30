@@ -2,6 +2,19 @@
   "open": true,
   "items": [
     {
+      "id": "5d90bc21-ffa9-43ce-9398-9947364a3d8c",
+      "name": "Aziz Beilly",
+      "discord": "sh5.5 Attack",
+      "age": 19,
+      "playtime": "gt6",
+      "experience": "no",
+      "availability": "flexible",
+      "why": "ودي بالتوظف لاكتساب الخبرة وتطوير مهاراتي ات جدارتي في العمل",
+      "skills": "جذب الشخص ل يشتري مركبه وهو راضي",
+      "scenario": "اعلمه لكل سياره ميزات وان هذي السياره مايزاته كثيره ونعوعه جديد",
+      "createdAt": "2026-12-30T19:55:36.525Z"
+    },
+    {
       "id": "96cd5cc2-09d5-4b2e-9e77-55bbd27c3e34",
       "name": "Osamah Ahmed",
       "discord": "hc.q",
