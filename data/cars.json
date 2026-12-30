@@ -1,5 +1,21 @@
 [
   {
+    "id": "497bc03a-6b6c-4d4d-bdab-7baf70b4aa79",
+    "name": "CUSTOM ARGENTO 7F",
+    "category": "b",
+    "price": 125000,
+    "speed": 0,
+    "accel": 0,
+    "seats": 2,
+    "image": "https://cdn.discordapp.com/attachments/1447708984134992054/1587801373855056135/image.png?ex=6b3642c3&is=6b34f143&hm=5250f4920af37737991c461e8b82aa236ca31012f548312882f86877eb6ce886&",
+    "featured": false,
+    "sold": false,
+    "stock": 1,
+    "descAr": "",
+    "descEn": "",
+    "createdAt": "2026-12-30T11:56:21.499Z"
+  },
+  {
     "id": "479655ee-9103-4a81-bfc8-f885db9ef868",
     "name": "CUSTOM GBBISONSTX",
     "category": "c",
