@@ -1,18 +1,4 @@
 {
   "open": true,
-  "items": [
-    {
-      "id": "30e0d3b8-1e4d-4f42-a952-efa503a0a202",
-      "name": "FDSFSDF",
-      "discord": "DSSFDSFSD",
-      "age": 18,
-      "playtime": "lt2",
-      "experience": "yes",
-      "availability": "morning",
-      "why": "FEFSAEFESFEFSFESFESFDS",
-      "skills": "SEFESFFESFSEFESFESFE",
-      "scenario": "FEFSEFEFSFESFESFES",
-      "createdAt": "2026-12-30T11:11:21.226Z"
-    }
-  ]
+  "items": []
 }
