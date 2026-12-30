@@ -1,5 +1,21 @@
 [
   {
+    "id": "ef929da5-9331-49a9-b5b1-d0575b148fbc",
+    "name": "CUSTOM SULTAN RSX",
+    "category": "b",
+    "price": 120000,
+    "speed": 250,
+    "accel": 10,
+    "seats": 4,
+    "image": "https://cdn.discordapp.com/attachments/1584957321816182837/1587798907872870511/88BDF3F6-B4C2-45AC-8BDC-1EECE5F88E10.png?ex=6b364077&is=6b34eef7&hm=5e43f800cd8922bf550e745cf3344f7bb370b98a1526d1406467c2fa0eb0d275&",
+    "featured": true,
+    "sold": false,
+    "stock": 1,
+    "descAr": "",
+    "descEn": "",
+    "createdAt": "2026-12-30T11:48:52.948Z"
+  },
+  {
     "id": "9c0c3eea-aa15-47ed-b6dd-0cf4122962b5",
     "name": "CUSTOM SULTAN2C",
     "category": "a",
