@@ -1,5 +1,21 @@
 [
   {
+    "id": "31a23fc6-137f-41f5-9998-c2cb8743c172",
+    "name": "CUSTOM  COMET S1T",
+    "category": "b",
+    "price": 105000,
+    "speed": 0,
+    "accel": 0,
+    "seats": 2,
+    "image": "https://cdn.discordapp.com/attachments/1447708984134992054/1587800521568165928/6FFACD78-52CB-4B7A-96FA-FCE20C4D7585.png?ex=6b3641f8&is=6b34f078&hm=f5691e8fb3f88aac1543da8f9f51a7a6e743f3f09bf11d130fba2521674b96b1&",
+    "featured": true,
+    "sold": false,
+    "stock": 1,
+    "descAr": "",
+    "descEn": "",
+    "createdAt": "2026-12-30T11:53:06.337Z"
+  },
+  {
     "id": "828b795e-9657-4375-904b-a8bd50640611",
     "name": "CUSTOM ASTERO PERS",
     "category": "b",
