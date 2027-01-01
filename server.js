@@ -507,6 +507,67 @@ function labelOf(map, value) {
   return map[value] || value || '';
 }
 
+async function createDiscordInvite() {
+  const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
+  const channelId = (process.env.DISCORD_INVITE_CHANNEL_ID || '').trim();
+  if (!botToken || !channelId) {
+    throw new Error('missing_bot_invite_config');
+  }
+  const res = await fetch(`${roles.apiBase}/channels/${encodeURIComponent(channelId)}/invites`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      max_age: 86400,
+      max_uses: 1,
+      unique: true,
+      temporary: false
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`invite_create_failed ${res.status} ${text.slice(0, 200)}`);
+  }
+  const invite = await res.json();
+  if (!invite || !invite.code) throw new Error('invite_missing_code');
+  return `https://discord.gg/${invite.code}`;
+}
+
+async function sendDiscordDm(userId, content) {
+  const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
+  if (!botToken) throw new Error('missing_bot_token');
+  const channelRes = await fetch(`${roles.apiBase}/users/@me/channels`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ recipient_id: userId }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!channelRes.ok) {
+    const text = await channelRes.text().catch(() => '');
+    throw new Error(`dm_channel_failed ${channelRes.status} ${text.slice(0, 200)}`);
+  }
+  const channel = await channelRes.json();
+  const msgRes = await fetch(`${roles.apiBase}/channels/${encodeURIComponent(channel.id)}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bot ${botToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ content: String(content).slice(0, 1900) }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!msgRes.ok) {
+    const text = await msgRes.text().catch(() => '');
+    throw new Error(`dm_send_failed ${msgRes.status} ${text.slice(0, 200)}`);
+  }
+}
+
 async function notifyDiscordApplication(record) {
   const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
   if (!url) return;
@@ -587,6 +648,7 @@ app.post('/api/applications', async (req, res) => {
   if (
     name.length < 2 ||
     discord.length < 2 ||
+    discordId.length < 15 ||
     why.length < 20 ||
     skills.length < 15 ||
     scenario.length < 15 ||
@@ -600,10 +662,13 @@ app.post('/api/applications', async (req, res) => {
     return res.status(400).json({ error: 'required' });
   }
 
+    const discordId = cleanText(req.body.discordId, 40).replace(/[^0-9]/g, '');
+
   const record = {
     id: crypto.randomUUID(),
     name,
     discord,
+    discordId,
     age: Math.floor(ageRaw),
     playtime,
     experience,
@@ -611,6 +676,7 @@ app.post('/api/applications', async (req, res) => {
     why,
     skills,
     scenario,
+    status: 'pending',
     createdAt: new Date().toISOString()
   };
 
@@ -761,6 +827,58 @@ app.delete('/api/applications/:id', requireAdmin, async (req, res) => {
   data.items = next;
   await writeJSON(APPLICATIONS_FILE, data);
   res.json({ ok: true });
+});
+
+app.post('/api/applications/:id/accept', requireAdmin, async (req, res) => {
+  const data = readApplications();
+  const item = data.items.find((a) => a.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'not_found' });
+  if (item.status === 'accepted' && item.dmStatus === 'sent') {
+    return res.json({ ok: true, item, already: true });
+  }
+
+  if (!item.discordId) {
+    return res.status(400).json({ error: 'missing_discord_id', message: '??????? ?? ??? ???? ?????????. ???? ??? ????? ?? ???? ?????? ????? ??????.' });
+  }
+
+  const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
+  const channelId = (process.env.DISCORD_INVITE_CHANNEL_ID || '').trim();
+  if (!botToken) return res.status(400).json({ error: 'missing_bot_token', message: '??? DISCORD_BOT_TOKEN ?? ??????? ???????.' });
+  if (!channelId) return res.status(400).json({ error: 'missing_invite_channel', message: '??? DISCORD_INVITE_CHANNEL_ID ?? ??????? ???????.' });
+
+  try {
+    const inviteUrl = await createDiscordInvite();
+    const message =
+      '?????! ?? ??????? ????? ?? ?????? ????????.\n' +
+      '??? ???? ?????? ??????? (???? ???? 24 ???? ????? ????? ???):\n' +
+      inviteUrl;
+    await sendDiscordDm(item.discordId, message);
+
+    item.status = 'accepted';
+    item.acceptedAt = new Date().toISOString();
+    item.inviteCode = inviteUrl.split('/').pop() || '';
+    item.inviteCreatedAt = item.acceptedAt;
+    item.inviteMaxUses = 1;
+    item.inviteMaxAge = 86400;
+    item.dmStatus = 'sent';
+    item.dmSentAt = item.acceptedAt;
+    await writeJSON(APPLICATIONS_FILE, data);
+
+    res.json({ ok: true, item });
+  } catch (err) {
+    console.error('[accept-application] failed:', err.message);
+    item.status = item.status || 'pending';
+    item.dmStatus = 'failed';
+    item.dmError = String(err.message || 'dm_failed').slice(0, 300);
+    await writeJSON(APPLICATIONS_FILE, data);
+
+    const msg = /50007|Cannot send messages to this user/i.test(String(err.message))
+      ? '???? ????? ?????. ?????? ??? ??????? ???? ?? ?? ????? ?? ?????/???????.'
+      : /missing_bot_invite_config|missing_bot_token|missing_invite_channel/i.test(String(err.message))
+      ? '??????? ?????/?????? ????? ?? ???????.'
+      : '???? ????? ????? ??????. ???? ?? ??????? ????? ???????.';
+    res.status(502).json({ error: 'dm_failed', message: msg, detail: String(err.message).slice(0, 300) });
+  }
 });
 
 /* Uploads ----------------------------------------------------------- */

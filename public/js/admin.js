@@ -53,21 +53,22 @@ function toast(message, type = 'success') {
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
-    headers: options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options
   });
   if (res.status === 401) {
-    location.reload();
-    throw new Error('unauthorized');
+    location.href = '/admin';
+    return;
   }
+  let data = null;
+  try { data = await res.json(); } catch (_) {}
   if (!res.ok) {
-    let data = {};
-    try {
-      data = await res.json();
-    } catch (_) {}
-    throw new Error(data.error || `HTTP ${res.status}`);
+    const err = new Error((data && (data.message || data.error)) || (res.status === 403 ? '??? ?????' : 'Request failed'));
+    err.data = data;
+    err.status = res.status;
+    throw err;
   }
-  return res.status === 204 ? null : res.json();
+  return data;
 }
 
 /* ------------------------------------------------------------------ */
@@ -629,27 +630,47 @@ function renderApplications() {
       const playtime = appLabel(PLAYTIME_LABELS, item.playtime);
       const experience = appLabel(EXPERIENCE_LABELS, item.experience);
       const shift = appLabel(SHIFT_LABELS, item.availability);
+      const accepted = item.status === 'accepted';
+      const dmFailed = item.dmStatus === 'failed';
+      const statusTag = accepted
+        ? '<span class="tag green">?????</span>'
+        : dmFailed
+        ? '<span class="tag amber">??? ????? ?????</span>'
+        : '<span class="tag gray">??????? ????????</span>';
+      const acceptBtn = accepted
+        ? '<span class="tag green app-accepted-mark">?? ?????? ?</span>'
+        : `<button class="btn btn-primary btn-sm app-accept-btn" type="button" data-accept-app="${escapeHtml(item.id)}">???? ?????? ?????</button>`;
+      const inviteNote = item.inviteCode
+        ? '<div class="app-note ok">?? ????? ???? ???? (???? ????? / 24 ????).</div>'
+        : '';
+      const errorNote = dmFailed && item.dmError
+        ? `<div class="app-note err">??? ?????: ${escapeHtml(item.dmError)}</div>`
+        : '';
+      const missingIdNote = !item.discordId && !accepted
+        ? '<div class="app-note warn">?? ??? ???? ??????? ????? ???? ????? ? ???? ???? ???? ????? ????? ?????.</div>'
+        : '';
 
       return `
-        <article class="app-item">
+        <article class="app-item${accepted ? ' is-accepted' : ''}">
           <div class="app-item-head">
             <div class="app-identity">
               <span class="app-avatar">${initial}</span>
               <div>
-                <strong>${escapeHtml(item.name || 'بدون اسم')}</strong>
+                <strong>${escapeHtml(item.name || '???? ???')}</strong>
                 <small dir="ltr">@${discord}</small>
               </div>
             </div>
             <div class="app-item-actions">
+              ${statusTag}
               <span class="app-date">${escapeHtml(formatAppDate(item.createdAt))}</span>
-              <button class="mini-btn danger" type="button" data-delete-app="${escapeHtml(item.id)}" title="حذف الطلب">
+              <button class="mini-btn danger" type="button" data-delete-app="${escapeHtml(item.id)}" title="??? ?????">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
               </button>
             </div>
           </div>
 
           <div class="app-meta">
-            ${item.age ? `<span class="pill-tag">العمر: ${escapeHtml(item.age)}</span>` : ''}
+            ${item.age ? `<span class="pill-tag">?????: ${escapeHtml(item.age)}</span>` : ''}
             ${playtime ? `<span class="pill-tag">${escapeHtml(playtime)}</span>` : ''}
             ${shift ? `<span class="pill-tag">${escapeHtml(shift)}</span>` : ''}
             ${item.discordId ? `<span class="pill-tag" dir="ltr">ID: ${escapeHtml(item.discordId)}</span>` : ''}
@@ -657,11 +678,19 @@ function renderApplications() {
           </div>
 
           <div class="app-fields">
-            ${appField('خبرة سابقة', experience)}
-            ${appField('ليش يبي ينضم', item.why)}
-            ${appField('المهارات', item.skills)}
-            ${appField('موقف العميل', item.scenario)}
-            ${appField('نبذة', item.about)}
+            ${appField('???? ?????', experience)}
+            ${appField('??? ??? ????', item.why)}
+            ${appField('????????', item.skills)}
+            ${appField('???? ??????', item.scenario)}
+            ${appField('????', item.about)}
+          </div>
+
+          ${missingIdNote}
+          ${inviteNote}
+          ${errorNote}
+
+          <div class="app-actions-foot">
+            ${acceptBtn}
           </div>
         </article>`;
     })
@@ -698,14 +727,40 @@ async function toggleApplications() {
 }
 
 async function deleteApplication(id) {
-  if (!confirm('متأكد تبي تحذف هذا الطلب؟')) return;
+  if (!confirm('????? ??? ???? ??? ??????')) return;
   try {
     await api(`/api/applications/${id}`, { method: 'DELETE' });
     applications.items = (applications.items || []).filter((item) => item.id !== id);
     renderApplications();
-    toast('تم حذف الطلب');
+    toast('?? ??? ?????');
   } catch (err) {
-    toast('تعذر الحذف: ' + err.message, 'error');
+    toast('???? ?????: ' + err.message, 'error');
+  }
+}
+
+async function acceptApplication(id, btn) {
+  const item = (applications.items || []).find((a) => a.id === id);
+  if (!item) return;
+  if (!item.discordId) {
+    toast('??? ????? ?? ??? ???? ???????. ???? ?????? ???? ????? ????? ?????.', 'error');
+    return;
+  }
+  if (!confirm(`???? ??? "${item.name || '???????'}" ?????? ????? ???? + ???? ???? (24 ???? / ??? ?????)?`)) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '???? ???????...';
+  }
+  try {
+    const result = await api(`/api/applications/${id}/accept`, { method: 'POST' });
+    const updated = result.item || { ...item, status: 'accepted' };
+    applications.items = (applications.items || []).map((a) => (a.id === id ? { ...a, ...updated } : a));
+    renderApplications();
+    toast('?? ?????? ?????? ??????? ?????? ?');
+  } catch (err) {
+    const msg = (err.data && err.data.message) || err.message || '???? ??????';
+    toast(msg, 'error');
+    await loadApplications();
   }
 }
 
@@ -782,6 +837,8 @@ function wireAdmin() {
   $('#appsRefreshBtn').addEventListener('click', loadApplications);
   $('#appsList').addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-app]');
+    const acceptBtn = e.target.closest('[data-accept-app]');
+    if (acceptBtn) acceptApplication(acceptBtn.dataset.acceptApp, acceptBtn);
     if (delBtn) deleteApplication(delBtn.dataset.deleteApp);
   });
 

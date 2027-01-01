@@ -77,6 +77,7 @@ function payloadFromForm(form) {
   return {
     name: get('character'),
     discord: get('discord'),
+    discordId: get('discordId').replace(/[^0-9]/g, ''),
     age: get('age') || null,
     playtime: get('playtime'),
     experience: get('experience'),
@@ -103,6 +104,7 @@ async function submitApplication(event) {
   if (
     payload.name.length < 2 ||
     payload.discord.length < 2 ||
+    payload.discordId.length < 15 ||
     payload.why.length < 20 ||
     payload.skills.length < 15 ||
     payload.scenario.length < 15 ||
