@@ -22,7 +22,10 @@
       },
       "announceStatus": "sent",
       "announceError": "",
-      "inviteCode": "G8yrbbn3"
+      "inviteCode": "G8yrbbn3",
+      "dmStatus": "sent",
+      "dmError": "",
+      "dmSentAt": "2027-01-02T16:17:52.674Z"
     },
     {
       "id": "6a3f2633-8cf1-4c57-bfe0-a4a76b1312ba",
