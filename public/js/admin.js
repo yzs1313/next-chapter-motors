@@ -631,23 +631,41 @@ function renderApplications() {
       const experience = appLabel(EXPERIENCE_LABELS, item.experience);
       const shift = appLabel(SHIFT_LABELS, item.availability);
       const accepted = item.status === 'accepted';
+      const rejected = item.status === 'rejected';
       const dmFailed = item.dmStatus === 'failed';
       const announceFailed = item.announceStatus === 'failed';
+      const rejectDmFailed = item.rejectDmStatus === 'failed';
       const needsRetry = accepted && (item.dmStatus !== 'sent' || item.announceStatus !== 'sent');
       const statusTag = accepted
         ? '<span class="tag green">مقبول</span>'
+        : rejected
+        ? '<span class="tag red">مرفوض</span>'
         : '<span class="tag gray">بانتظار المراجعة</span>';
       const acceptBtn =
         accepted && !needsRetry
           ? '<span class="tag green app-accepted-mark">تم القبول ✓</span>'
           : `<button class="btn btn-primary btn-sm app-accept-btn" type="button" data-accept-app="${escapeHtml(item.id)}">${accepted ? 'إعادة محاولة الإرسال' : 'قبول المتقدم'}</button>`;
-      const inviteNote = accepted
-        ? `<div class="app-note ok">تم القبول من قبل: ${escapeHtml((item.acceptedBy && item.acceptedBy.name) || '—')}</div>`
+      const rejectBtn = rejected
+        ? rejectDmFailed
+          ? `<button class="btn btn-danger btn-sm" type="button" data-reject-app="${escapeHtml(item.id)}">إعادة إرسال رسالة الرفض</button>`
+          : '<span class="tag red app-accepted-mark">تم الرفض ✕</span>'
+        : !accepted
+        ? `<button class="btn btn-danger btn-sm app-reject-btn" type="button" data-reject-app="${escapeHtml(item.id)}">رفض المتقدم</button>`
         : '';
+      const inviteNote =
+        (accepted
+          ? `<div class="app-note ok">تم القبول من قبل: ${escapeHtml((item.acceptedBy && item.acceptedBy.name) || '—')}</div>`
+          : '') +
+        (rejected
+          ? `<div class="app-note">تم الرفض من قبل: ${escapeHtml((item.rejectedBy && item.rejectedBy.name) || '—')}${item.rejectDmStatus === 'sent' ? ' — وصلته رسالة الرفض بالخاص' : ''}</div>`
+          : '');
       const errorNote =
         (announceFailed ? `<div class="app-note err">ما نزل إعلان القبول: ${escapeHtml(item.announceError)}</div>` : '') +
         (dmFailed
           ? `<div class="app-note err">ما وصلت رسالة الخاص: ${escapeHtml(item.dmError)}${item.inviteCode ? ` — أرسل الرابط يدوياً: <span dir="ltr">https://discord.gg/${escapeHtml(item.inviteCode)}</span>` : ''}</div>`
+          : '') +
+        (rejected && rejectDmFailed
+          ? `<div class="app-note err">ما وصلت رسالة الرفض في الخاص: ${escapeHtml(item.rejectDmError || '')}</div>`
           : '');
       const missingIdNote = !item.discordId
         ? '<div class="app-note warn">طلب قديم بدون حساب ديسكورد، ما ينقبل من هنا.</div>'
@@ -694,6 +712,7 @@ function renderApplications() {
 
           <div class="app-actions-foot">
             ${acceptBtn}
+            ${rejectBtn}
           </div>
         </article>`;
     })
@@ -761,6 +780,27 @@ async function acceptApplication(id, btn) {
     renderApplications();
     const allSent = updated.dmStatus === 'sent' && updated.announceStatus === 'sent';
     toast(allSent ? 'تم القبول ونزل الإعلان ✓' : 'تم القبول، لكن فيه إرسال فشل (شوف الطلب)', allSent ? 'success' : 'error');
+  } catch (err) {
+    toast(err.message || 'صار خطأ', 'error');
+    await loadApplications();
+  }
+}
+
+async function rejectApplication(id, btn) {
+  const item = (applications.items || []).find((a) => a.id === id);
+  if (!item) return;
+  if (!confirm(`رفض طلب "${item.name || 'المتقدم'}"؟ بينرسل له رسالة رفض بالخاص.`)) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'جاري الرفض...';
+  }
+  try {
+    const result = await api(`/api/applications/${id}/reject`, { method: 'POST' });
+    const updated = result.item;
+    applications.items = (applications.items || []).map((a) => (a.id === id ? updated : a));
+    renderApplications();
+    toast(updated.rejectDmStatus === 'sent' ? 'تم الرفض وأرسلت رسالة الخاص ✓' : 'تم رفض الطلب (ما وصلته رسالة الخاص)', updated.rejectDmStatus === 'sent' ? 'success' : 'error');
   } catch (err) {
     toast(err.message || 'صار خطأ', 'error');
     await loadApplications();
@@ -849,7 +889,9 @@ function wireAdmin() {
   $('#appsList').addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-app]');
     const acceptBtn = e.target.closest('[data-accept-app]');
+    const rejectBtn = e.target.closest('[data-reject-app]');
     if (acceptBtn) acceptApplication(acceptBtn.dataset.acceptApp, acceptBtn);
+    if (rejectBtn) rejectApplication(rejectBtn.dataset.rejectApp, rejectBtn);
     if (delBtn) deleteApplication(delBtn.dataset.deleteApp);
   });
 

@@ -46,7 +46,11 @@ function applyStatus() {
   applied.hidden = !state.application;
   if (state.application) {
     $('#appliedText').textContent = I18N.t(
-      state.application === 'accepted' ? 'careers.accepted' : 'careers.pending'
+      state.application === 'accepted'
+        ? 'careers.accepted'
+        : state.application === 'rejected'
+        ? 'careers.rejected'
+        : 'careers.pending'
     );
   }
 

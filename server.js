@@ -377,20 +377,110 @@ function canControl(member) {
   return adminIds().includes(String(member.user.id));
 }
 
+function reviewButtons(id, item, busy = false) {
+  const decided = item && (item.status === 'accepted' || item.status === 'rejected');
+  return [
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 3, label: 'قبول', emoji: { name: '✅' }, custom_id: `app_accept:${id}`, disabled: Boolean(decided || busy) },
+        { type: 2, style: 4, label: 'رفض', emoji: { name: '❌' }, custom_id: `app_reject:${id}`, disabled: Boolean(decided || busy) }
+      ]
+    }
+  ];
+}
+
+async function sendInteractionFollowup(interaction, content) {
+  try {
+    const appId = process.env.DISCORD_CLIENT_ID || interaction.application_id;
+    await fetch(`${roles.apiBase}/webhooks/${encodeURIComponent(appId)}/${encodeURIComponent(interaction.token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: String(content).slice(0, 1900), flags: 64 }),
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (err) {
+    console.error('[interactions] followup failed:', err.message);
+  }
+}
+
 app.post('/discord/interactions', express.raw({ type: 'application/json' }), (req, res) => {
   if (!validSignature(req)) return res.status(401).send('invalid signature');
-  const body = JSON.parse(req.body.toString('utf8'));
+  let body;
+  try {
+    body = JSON.parse(req.body.toString('utf8'));
+  } catch (_) {
+    return res.status(400).end();
+  }
   if (body.type === 1) return res.json({ type: 1 }); // Discord ping
 
-  const id = body.data && body.data.custom_id;
-  if (body.type !== 3 || !['apps_open', 'apps_close'].includes(id)) return res.status(400).end();
+  const customId = (body.data && body.data.custom_id) || '';
+  if (body.type !== 3) return res.status(400).end();
 
   const reply = (content) => res.json({ type: 4, data: { content, flags: 64 } });
+
+  // Accept / reject buttons on a job application card.
+  const reviewMatch = customId.match(/^app_(accept|reject):([a-zA-Z0-9-]+)$/);
+  if (reviewMatch) {
+    if (!canControl(body.member)) return reply('ما عندك صلاحية تتحكم بطلبات التقديم.');
+    if (!dataLoaded) return reply('السيرفر توه يشتغل، اضغط الزر مرة ثانية بعد ثواني.');
+
+    const action = reviewMatch[1]; // 'accept' | 'reject'
+    const appId = reviewMatch[2];
+    const u = body.member.user || {};
+    const actor = {
+      id: u.id,
+      name: body.member.nick || u.global_name || u.username,
+      username: u.username
+    };
+    const channelId = body.message && body.message.channel_id;
+    const messageId = body.message && body.message.id;
+    const item = readApplications().items.find((a) => a.id === appId);
+    if (!item) return reply('الطلب غير موجود (يمكن انحذف).');
+
+    if (action === 'reject' && item.status === 'accepted') {
+      return reply('هذا الطلب مقبول بالفعل وما ينرفض بعد القبول. إذا تبي تغيّر قراره احذفه من لوحة الإدارة.');
+    }
+
+    // Acknowledge immediately (Discord 3s limit) and disable buttons while processing.
+    res.json({ type: 7, data: reviewMessagePayload({ ...item, __busy: true }, action === 'accept' ? '⏳ جاري تنفيذ القبول...' : '⏳ جاري تنفيذ الرفض...') });
+
+    (async () => {
+      try {
+        const updated = action === 'accept' ? await processAccept(appId, actor) : await processReject(appId, actor);
+        if (channelId && messageId && (!updated.reviewMessage || updated.reviewMessage.messageId !== messageId)) {
+          await patchReviewMessage(channelId, messageId, updated).catch(() => {});
+        }
+        const dmOk = updated.dmStatus === 'sent';
+        const rDmOk = updated.rejectDmStatus === 'sent';
+        let note = action === 'accept'
+          ? dmOk
+            ? '✅ تم قبول الطلب، نزل إعلانه ووصله رابط الدخول بالخاص.'
+            : `⚠️ تم قبول الطلب لكن ما وصلت رسالة الخاص (${updated.dmError || 'غير معروف'}). أرسل له الرابط يدوياً من لوحة الإدارة.`
+          : rDmOk
+          ? '✅ تم رفض الطلب ووصلته رسالة الرفض بالخاص.'
+          : `⚠️ تم رفض الطلب لكن ما وصلته رسالة الخاص (${updated.rejectDmError || 'غير معروف'}).`;
+        if (action === 'accept' && updated.announceStatus !== 'sent') {
+          note += '\nملاحظة: ما نزل إعلان القبول في الروم (تقدر تعيد المحاولة).';
+        }
+        await sendInteractionFollowup(body, note);
+      } catch (err) {
+        const fresh = readApplications().items.find((a) => a.id === appId);
+        if (fresh && channelId && messageId) {
+          await patchReviewMessage(channelId, messageId, fresh).catch(() => {});
+        }
+        await sendInteractionFollowup(body, 'تعذر تنفيذ الإجراء: ' + (err.message || 'صار خطأ'));
+      }
+    })();
+    return;
+  }
+
+  if (!['apps_open', 'apps_close'].includes(customId)) return res.status(400).end();
   if (!canControl(body.member)) return reply('ما عندك صلاحية تتحكم بالتقديم.');
   if (!dataLoaded) return reply('السيرفر توه يشتغل، اضغط الزر مرة ثانية بعد ثواني.');
 
   const data = readApplications();
-  data.open = id === 'apps_open';
+  data.open = customId === 'apps_open';
   // Not awaited: Discord expects an answer within 3 seconds.
   writeJSON(APPLICATIONS_FILE, data).catch((err) => console.error('[panel] save failed:', err.message));
   res.json({ type: 7, data: panelMessage(data.open) });
@@ -684,12 +774,8 @@ async function announceAcceptance(item) {
   );
 }
 
-async function notifyDiscordApplication(record) {
-  const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
-  const channelId = (process.env.DISCORD_APPLICATIONS_CHANNEL_ID || '').trim();
+function reviewMessagePayload(item, busyText) {
   const roleId = (process.env.DISCORD_APPLICATIONS_ROLE_ID || '').trim();
-  if (!url && !channelId) return;
-
   const field = (name, value, inline = false) => ({
     name: String(name).slice(0, 250),
     value: String(value || '—').slice(0, 1000),
@@ -697,44 +783,121 @@ async function notifyDiscordApplication(record) {
   });
 
   const fields = [
-    field('الاسم', record.name, true),
-    field('ديسكورد', record.discordId ? `<@${record.discordId}> (@${record.discord})` : record.discord, true),
-    field('العمر', record.age, true),
-    field('ساعات التواجد', labelOf(PLAYTIME_LABELS, record.playtime), true),
-    field('خبرة سابقة', labelOf(EXPERIENCE_LABELS, record.experience), true),
-    field('فترة الدوام', labelOf(SHIFT_LABELS, record.availability), true)
+    field('الاسم', item.name, true),
+    field('ديسكورد', item.discordId ? `<@${item.discordId}> (@${item.discord})` : item.discord, true),
+    field('العمر', item.age, true),
+    field('ساعات التواجد', labelOf(PLAYTIME_LABELS, item.playtime), true),
+    field('خبرة سابقة', labelOf(EXPERIENCE_LABELS, item.experience), true),
+    field('فترة الدوام', labelOf(SHIFT_LABELS, item.availability), true)
   ];
 
-  if (record.discordId) fields.push(field('آيدي ديسكورد', record.discordId, true));
-  if (record.contact) fields.push(field('التواصل', record.contact, true));
-
+  if (item.discordId) fields.push(field('آيدي ديسكورد', item.discordId, true));
+  if (item.contact) fields.push(field('التواصل', item.contact, true));
   fields.push(
-    field('ليش يبي ينضم', record.why),
-    field('المهارات', record.skills),
-    field('موقف العميل', record.scenario)
+    field('ليش يبي ينضم', item.why),
+    field('المهارات', item.skills),
+    field('موقف العميل', item.scenario)
   );
+  if (item.about) fields.push(field('نبذة', item.about));
 
-  if (record.about) fields.push(field('نبذة', record.about));
+  const status = item.status || 'pending';
+  let color = 0x38bdf8;
+  let title = 'طلب تقديم جديد | NEXT CHAPTER MOTORS';
+  let content = `${roleId ? `<@&${roleId}> ` : ''}📥 طلب تقديم جديد من <@${item.discordId}>`;
+  const mentions = { parse: [], users: item.discordId ? [item.discordId] : [], roles: roleId ? [roleId] : [] };
 
-  const payload = {
-    content: `${roleId ? `<@&${roleId}> ` : ''}📥 طلب تقديم جديد من <@${record.discordId}>`,
+  if (status === 'accepted') {
+    color = 0x57c98d;
+    title = '✅ تم قبول الطلب | NEXT CHAPTER MOTORS';
+    const by = item.acceptedBy || {};
+    content = `✅ تم قبول طلب <@${item.discordId}>`;
+    const dmLine = item.dmStatus === 'sent'
+      ? 'رسالة الخاص: وصلت ✅'
+      : item.dmStatus === 'failed'
+      ? `رسالة الخاص: ما وصلت ❌ (${item.dmError || ''})`
+      : 'رسالة الخاص: لم ترسل بعد';
+    const annLine = item.announceStatus === 'sent'
+      ? 'إعلان القبول: نزل ✅'
+      : item.announceStatus === 'failed'
+      ? `إعلان القبول: فشل ❌ (${item.announceError || ''})`
+      : 'إعلان القبول: لم يرسل بعد';
+    fields.push(field('القرار', `${by.id ? `<@${by.id}>` : by.name || 'الإدارة'}\n${dmLine}\n${annLine}`));
+  } else if (status === 'rejected') {
+    color = 0xe34856;
+    title = '❌ تم رفض الطلب | NEXT CHAPTER MOTORS';
+    const by = item.rejectedBy || {};
+    content = `❌ تم رفض طلب <@${item.discordId}>`;
+    const dmLine = item.rejectDmStatus === 'sent'
+      ? 'رسالة الرفض بالخاص: وصلت ✅'
+      : item.rejectDmStatus === 'failed'
+      ? `رسالة الرفض بالخاص: ما وصلت ❌ (${item.rejectDmError || ''})`
+      : 'رسالة الرفض بالخاص: لم ترسل';
+    fields.push(field('القرار', `${by.id ? `<@${by.id}>` : by.name || 'الإدارة'}\n${dmLine}`));
+  }
+
+  if (busyText) fields.push(field('جاري التنفيذ', busyText));
+
+  return {
+    content: busyText ? `⏳ جاري مراجعة طلب <@${item.discordId}>` : content,
     embeds: [
       {
-        title: 'طلب تقديم جديد | NEXT CHAPTER MOTORS',
-        color: 0xe34856,
+        title,
+        color,
         fields,
         footer: { text: 'NEXT CHAPTER MOTORS — OUT LAW' },
-        timestamp: record.createdAt
+        timestamp: item.createdAt
       }
     ],
-    allowed_mentions: { parse: [], users: [record.discordId], roles: roleId ? [roleId] : [] }
+    components: reviewButtons(item.id, item, Boolean(busyText)),
+    // Only ping roles on the first send, never when editing the card.
+    allowed_mentions: status === 'pending' && !busyText ? mentions : { parse: [] }
   };
+}
 
+async function patchReviewMessage(channelId, messageId, item) {
+  if (!channelId || !messageId) return;
+  await botRequest(
+    `/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`,
+    reviewMessagePayload(item),
+    'review_update_failed',
+    'PATCH'
+  );
+}
+
+async function syncReviewMessage(item) {
+  if (!item || !item.reviewMessage) return;
   try {
-    if (!url) {
-      await botRequest(`/channels/${encodeURIComponent(channelId)}/messages`, payload, 'application_notify_failed');
+    await patchReviewMessage(item.reviewMessage.channelId, item.reviewMessage.messageId, item);
+  } catch (err) {
+    console.error('[review-message] update failed:', err.message);
+  }
+}
+
+async function notifyDiscordApplication(record) {
+  const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
+  const channelId = (process.env.DISCORD_APPLICATIONS_CHANNEL_ID || '').trim();
+  if (!url && !channelId) return;
+
+  // Send through the bot first: buttons only deliver interactions on bot/app messages.
+  if (channelId && (process.env.DISCORD_BOT_TOKEN || '').trim()) {
+    try {
+      const msg = await botRequest(
+        `/channels/${encodeURIComponent(channelId)}/messages`,
+        reviewMessagePayload(record),
+        'application_notify_failed'
+      );
+      await updateApplication(record.id, { reviewMessage: { channelId, messageId: msg.id } });
       return;
+    } catch (err) {
+      console.error('[applications-notify] bot send failed, trying webhook fallback:', err.message);
     }
+  }
+
+  if (!url) return;
+  try {
+    const payload = reviewMessagePayload(record);
+    // Webhooks without an application owner cannot receive button interactions.
+    delete payload.components;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -967,11 +1130,21 @@ app.post('/api/applications/panel', requireAdmin, asyncRoute(async (req, res) =>
 
 app.delete('/api/applications/:id', requireAdmin, async (req, res) => {
   const data = readApplications();
+  const target = data.items.find((item) => item.id === req.params.id);
   const next = data.items.filter((item) => item.id !== req.params.id);
   if (next.length === data.items.length) return res.status(404).json({ error: 'not_found' });
   data.items = next;
   await writeJSON(APPLICATIONS_FILE, data);
   res.json({ ok: true });
+
+  if (target && target.reviewMessage) {
+    botRequest(
+      `/channels/${encodeURIComponent(target.reviewMessage.channelId)}/messages/${encodeURIComponent(target.reviewMessage.messageId)}`,
+      { content: '🗑️ حُذف هذا الطلب من لوحة الإدارة.', embeds: [], components: [], allowed_mentions: { parse: [] } },
+      'review_clear_failed',
+      'PATCH'
+    ).catch((err) => console.error('[review-message] clear failed:', err.message));
+  }
 });
 
 const accepting = new Set();
@@ -986,25 +1159,32 @@ function discordErrorMessage(err) {
   return text.slice(0, 200);
 }
 
-app.post('/api/applications/:id/accept', requireAdmin, asyncRoute(async (req, res) => {
-  const { id } = req.params;
-  if (accepting.has(id)) return res.status(409).json({ error: 'busy', message: 'الطلب قيد المعالجة' });
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+async function processAccept(id, admin) {
+  if (accepting.has(id)) throw httpError(409, 'الطلب قيد المعالجة');
   accepting.add(id);
 
   try {
     let item = readApplications().items.find((a) => a.id === id);
-    if (!item) return res.status(404).json({ error: 'not_found' });
+    if (!item) throw httpError(404, 'الطلب غير موجود');
     if (!item.discordId) {
-      return res.status(400).json({ error: 'missing_discord_id', message: 'الطلب قديم وما فيه حساب ديسكورد، احذفه وخل المتقدم يقدم من جديد.' });
+      throw httpError(400, 'الطلب قديم وما فيه حساب ديسكورد، احذفه وخل المتقدم يقدم من جديد.');
     }
 
     // Record the decision first; Discord delivery can be retried afterwards.
     if (item.status !== 'accepted') {
-      const admin = req.session.user;
       item = await updateApplication(id, {
         status: 'accepted',
         acceptedAt: new Date().toISOString(),
-        acceptedBy: { id: admin.id, name: admin.name || admin.username }
+        acceptedBy: { id: admin.id, name: admin.name || admin.username },
+        rejectedAt: null,
+        rejectedBy: null,
+        rejectDmStatus: null
       });
     }
 
@@ -1038,10 +1218,67 @@ app.post('/api/applications/:id/accept', requireAdmin, asyncRoute(async (req, re
       }
     }
 
-    if (!item) return res.status(404).json({ error: 'not_found' });
-    res.json({ ok: true, item });
+    if (!item) throw httpError(404, 'الطلب غير موجود');
+    await syncReviewMessage(item);
+    return item;
   } finally {
     accepting.delete(id);
+  }
+}
+
+async function processReject(id, admin) {
+  if (accepting.has(id)) throw httpError(409, 'الطلب قيد المعالجة');
+  accepting.add(id);
+
+  try {
+    let item = readApplications().items.find((a) => a.id === id);
+    if (!item) throw httpError(404, 'الطلب غير موجود');
+    if (item.status === 'accepted') {
+      throw httpError(409, 'هذا الطلب مقبول بالفعل وما ينرفض بعد القبول.');
+    }
+
+    item = await updateApplication(id, {
+      status: 'rejected',
+      rejectedAt: new Date().toISOString(),
+      rejectedBy: { id: admin.id, name: admin.name || admin.username }
+    });
+
+    if (item.discordId && item.rejectDmStatus !== 'sent') {
+      try {
+        await sendDiscordDm(
+          item.discordId,
+          `شكراً لتقديمك في **NEXT CHAPTER MOTORS** (الشخصية: ${item.name}).\n` +
+            'نعتذر، تم رفض طلبك هذه المرة. نتمنى لك التوفيق وتقدر تجرب معنا مستقبلاً.'
+        );
+        item = await updateApplication(id, { rejectDmStatus: 'sent', rejectDmError: '' });
+      } catch (err) {
+        console.error('[reject] dm failed:', err.message);
+        item = await updateApplication(id, { rejectDmStatus: 'failed', rejectDmError: discordErrorMessage(err) });
+      }
+    }
+
+    await syncReviewMessage(item);
+    return item;
+  } finally {
+    accepting.delete(id);
+  }
+}
+
+app.post('/api/applications/:id/accept', requireAdmin, asyncRoute(async (req, res) => {
+  try {
+    const item = await processAccept(req.params.id, req.session.user);
+    res.json({ ok: true, item });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: 'accept_failed', message: err.message || 'accept_failed' });
+  }
+}));
+
+app.post('/api/applications/:id/reject', requireAdmin, asyncRoute(async (req, res) => {
+  try {
+    const item = await processReject(req.params.id, req.session.user);
+    res.json({ ok: true, item });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: 'reject_failed', message: err.message || 'reject_failed' });
   }
 }));
 

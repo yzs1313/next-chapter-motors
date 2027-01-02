@@ -93,6 +93,7 @@ const DICT = {
     'careers.logout': 'تسجيل خروج',
     'careers.pending': 'وصلنا طلبك، وهو الآن تحت المراجعة.',
     'careers.accepted': 'مبروك! تم قبول طلبك.',
+    'careers.rejected': 'للأسف، تم رفض طلبك هذه المرة. شكراً لتقديمك.',
     'careers.error': 'صار خطأ، جرب مرة ثانية.',
 
     'hero.badge': 'سيرفر',
@@ -255,6 +256,7 @@ const DICT = {
     'careers.logout': 'Sign out',
     'careers.pending': 'We got your application and it is under review.',
     'careers.accepted': 'Congratulations! Your application was accepted.',
+    'careers.rejected': 'Unfortunately, your application was declined this time. Thank you for applying.',
     'careers.error': 'Something went wrong, please try again.',
 
     'hero.badge': 'Server',
