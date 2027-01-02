@@ -78,7 +78,7 @@ const DEFAULT_SETTINGS = {
 /* Job applications                                                    */
 /* ------------------------------------------------------------------ */
 
-const DEFAULT_APPLICATIONS = { open: true, items: [] };
+const DEFAULT_APPLICATIONS = Object.freeze({ open: true, items: Object.freeze([]) });
 
 function readApplications() {
   const data = readJSON(APPLICATIONS_FILE, DEFAULT_APPLICATIONS);
@@ -87,9 +87,24 @@ function readApplications() {
   }
   return {
     open: data.open !== false,
-    items: Array.isArray(data.items) ? data.items : []
+    items: Array.isArray(data.items) ? [...data.items] : [],
+    panel: data.panel || null
   };
 }
+
+// Read-modify-write a single application without awaiting in between, so a slow
+// Discord call can never overwrite applications submitted in the meantime.
+async function updateApplication(id, patch) {
+  const data = readApplications();
+  const item = data.items.find((a) => a.id === id);
+  if (!item) return null;
+  Object.assign(item, patch);
+  await writeJSON(APPLICATIONS_FILE, data);
+  return item;
+}
+
+// Express 4 does not catch rejected promises by itself.
+const asyncRoute = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 function cleanText(value, max) {
   return String(value == null ? '' : value)
@@ -310,13 +325,84 @@ function redirectUri(req) {
 /* ------------------------------------------------------------------ */
 
 app.set('trust proxy', 1);
+/* Discord buttons (open / close applications) ------------------------- */
+
+let dataLoaded = !store.enabled;
+
+function panelMessage(open) {
+  return {
+    embeds: [
+      {
+        title: 'لوحة التقديم | NEXT CHAPTER MOTORS',
+        description: open ? '🟢 التقديم **مفتوح** الآن' : '🔴 التقديم **مقفول** الآن',
+        color: open ? 0x57c98d : 0xe34856
+      }
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          { type: 2, style: 3, label: 'فتح التقديم', custom_id: 'apps_open', disabled: open },
+          { type: 2, style: 4, label: 'قفل التقديم', custom_id: 'apps_close', disabled: !open }
+        ]
+      }
+    ],
+    allowed_mentions: { parse: [] }
+  };
+}
+
+function validSignature(req) {
+  const key = (process.env.DISCORD_PUBLIC_KEY || '').trim();
+  const signature = req.get('x-signature-ed25519');
+  const timestamp = req.get('x-signature-timestamp');
+  if (!key || !signature || !timestamp || !Buffer.isBuffer(req.body)) return false;
+  try {
+    const publicKey = crypto.createPublicKey({
+      key: Buffer.from(`302a300506032b6570032100${key}`, 'hex'),
+      format: 'der',
+      type: 'spki'
+    });
+    return crypto.verify(null, Buffer.concat([Buffer.from(timestamp), req.body]), publicKey, Buffer.from(signature, 'hex'));
+  } catch (_) {
+    return false;
+  }
+}
+
+function canControl(member) {
+  if (!member || !member.user) return false;
+  // Server administrators always may.
+  if ((BigInt(member.permissions || '0') & 8n) === 8n) return true;
+  const roleId = (process.env.DISCORD_ADMIN_ROLE_ID || '').trim();
+  if (roles.enabled) return (member.roles || []).includes(roleId);
+  return adminIds().includes(String(member.user.id));
+}
+
+app.post('/discord/interactions', express.raw({ type: 'application/json' }), (req, res) => {
+  if (!validSignature(req)) return res.status(401).send('invalid signature');
+  const body = JSON.parse(req.body.toString('utf8'));
+  if (body.type === 1) return res.json({ type: 1 }); // Discord ping
+
+  const id = body.data && body.data.custom_id;
+  if (body.type !== 3 || !['apps_open', 'apps_close'].includes(id)) return res.status(400).end();
+
+  const reply = (content) => res.json({ type: 4, data: { content, flags: 64 } });
+  if (!canControl(body.member)) return reply('ما عندك صلاحية تتحكم بالتقديم.');
+  if (!dataLoaded) return reply('السيرفر توه يشتغل، اضغط الزر مرة ثانية بعد ثواني.');
+
+  const data = readApplications();
+  data.open = id === 'apps_open';
+  // Not awaited: Discord expects an answer within 3 seconds.
+  writeJSON(APPLICATIONS_FILE, data).catch((err) => console.error('[panel] save failed:', err.message));
+  res.json({ type: 7, data: panelMessage(data.open) });
+});
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
     name: 'ncm.sid',
-    secret: process.env.SESSION_SECRET || 'next-chapter-motors-dev-secret',
+    secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -329,6 +415,12 @@ app.use(
 );
 
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+
+// Hold API/login requests until data is restored from GitHub (see start()).
+let dataReady = Promise.resolve();
+app.use(['/api', '/auth'], (req, res, next) => {
+  dataReady.then(() => next());
+});
 
 function requireAdmin(req, res, next) {
   if (!req.session.user) return res.status(401).json({ error: 'not_logged_in' });
@@ -345,25 +437,29 @@ function requireAdmin(req, res, next) {
 /* ------------------------------------------------------------------ */
 
 app.get('/auth/discord', (req, res) => {
-  if (!discordConfigured) return res.redirect('/admin?error=config');
+  const target = req.query.to === 'careers' ? '/careers' : '/admin';
+  if (!discordConfigured) return res.redirect(`${target}?error=config`);
+  req.session.oauthTarget = target;
   const state = crypto.randomBytes(16).toString('hex');
   req.session.oauthState = state;
   const params = new URLSearchParams({
     client_id: process.env.DISCORD_CLIENT_ID,
     response_type: 'code',
     redirect_uri: redirectUri(req),
-    scope: roles.scope,
+    // Applicants only need to prove who they are.
+    scope: target === '/careers' ? 'identify' : roles.scope,
     state
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
 });
 
 app.get('/auth/discord/callback', async (req, res) => {
+  const target = req.session.oauthTarget === '/careers' ? '/careers' : '/admin';
   try {
     const { code, state } = req.query;
-    if (!discordConfigured) return res.redirect('/admin?error=config');
+    if (!discordConfigured) return res.redirect(`${target}?error=config`);
     if (!state || state !== req.session.oauthState) {
-      return res.redirect('/admin?error=state');
+      return res.redirect(`${target}?error=state`);
     }
     req.session.oauthState = null;
 
@@ -380,14 +476,14 @@ app.get('/auth/discord/callback', async (req, res) => {
     });
     if (!tokenRes.ok) {
       console.error('token exchange failed', await tokenRes.text());
-      return res.redirect('/admin?error=token');
+      return res.redirect(`${target}?error=token`);
     }
     const token = await tokenRes.json();
 
     const userRes = await fetch(`${roles.apiBase}/users/@me`, {
       headers: { Authorization: `Bearer ${token.access_token}` }
     });
-    if (!userRes.ok) return res.redirect('/admin?error=user');
+    if (!userRes.ok) return res.redirect(`${target}?error=user`);
     const profile = await userRes.json();
 
     const user = {
@@ -398,6 +494,13 @@ app.get('/auth/discord/callback', async (req, res) => {
         ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png?size=128`
         : null
     };
+
+    // Applicant login is kept apart from the admin session, and must never
+    // trigger the "first user becomes admin" rule below.
+    if (target === '/careers') {
+      req.session.applicant = user;
+      return res.redirect('/careers#application');
+    }
 
     if (roles.enabled) {
       // Needed to re-check the member's roles on later requests.
@@ -425,7 +528,7 @@ app.get('/auth/discord/callback', async (req, res) => {
     res.redirect('/admin');
   } catch (err) {
     console.error('discord callback error', err);
-    res.redirect('/admin?error=unknown');
+    res.redirect(`${target}?error=unknown`);
   }
 });
 
@@ -440,9 +543,18 @@ app.get('/api/me', async (req, res) => {
     user,
     isAdmin,
     configured: discordConfigured,
-    roleBased: roles.enabled,
-    admins: roles.enabled ? [] : adminIds()
+    roleBased: roles.enabled
   });
+});
+
+function applicantOf(req) {
+  return req.session.applicant || req.session.user || null;
+}
+
+app.get('/api/applicant', (req, res) => {
+  const user = applicantOf(req);
+  const mine = user ? readApplications().items.find((a) => a.discordId === user.id) : null;
+  res.json({ user, configured: discordConfigured, application: mine ? mine.status : null });
 });
 
 /* ------------------------------------------------------------------ */
@@ -482,7 +594,7 @@ app.get('/api/applications/status', (req, res) => {
   res.json({ open: readApplications().open });
 });
 
-const lastApplyByIp = new Map();
+const lastApplyByUser = new Map();
 
 const PLAYTIME_LABELS = {
   lt2: 'أقل من ساعتين',
@@ -507,70 +619,76 @@ function labelOf(map, value) {
   return map[value] || value || '';
 }
 
-async function createDiscordInvite() {
+async function botRequest(endpoint, body, label, method = 'POST') {
   const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
-  const channelId = (process.env.DISCORD_INVITE_CHANNEL_ID || '').trim();
-  if (!botToken || !channelId) {
-    throw new Error('missing_bot_invite_config');
-  }
-  const res = await fetch(`${roles.apiBase}/channels/${encodeURIComponent(channelId)}/invites`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bot ${botToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      max_age: 86400,
-      max_uses: 1,
-      unique: true,
-      temporary: false
-    }),
+  if (!botToken) throw new Error('missing_bot_token');
+  const res = await fetch(`${roles.apiBase}${endpoint}`, {
+    method,
+    headers: { Authorization: `Bot ${botToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(10000)
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`invite_create_failed ${res.status} ${text.slice(0, 200)}`);
+    throw new Error(`${label} ${res.status} ${text.slice(0, 200)}`);
   }
-  const invite = await res.json();
+  return res.json();
+}
+
+async function createDiscordInvite() {
+  const channelId = (process.env.DISCORD_INVITE_CHANNEL_ID || '').trim();
+  if (!channelId) throw new Error('missing_invite_channel');
+  const invite = await botRequest(
+    `/channels/${encodeURIComponent(channelId)}/invites`,
+    { max_age: 86400, max_uses: 1, unique: true, temporary: false },
+    'invite_create_failed'
+  );
   if (!invite || !invite.code) throw new Error('invite_missing_code');
   return `https://discord.gg/${invite.code}`;
 }
 
 async function sendDiscordDm(userId, content) {
-  const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
-  if (!botToken) throw new Error('missing_bot_token');
-  const channelRes = await fetch(`${roles.apiBase}/users/@me/channels`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bot ${botToken}`,
-      'Content-Type': 'application/json'
+  const channel = await botRequest('/users/@me/channels', { recipient_id: userId }, 'dm_channel_failed');
+  await botRequest(
+    `/channels/${encodeURIComponent(channel.id)}/messages`,
+    { content: String(content).slice(0, 1900) },
+    'dm_send_failed'
+  );
+}
+
+async function announceAcceptance(item) {
+  const channelId = (process.env.DISCORD_ACCEPTED_CHANNEL_ID || '').trim();
+  if (!channelId) throw new Error('missing_accepted_channel');
+  const by = item.acceptedBy || {};
+  await botRequest(
+    `/channels/${encodeURIComponent(channelId)}/messages`,
+    {
+      content: `🎉 مبروك <@${item.discordId}>، تم قبولك!`,
+      embeds: [
+        {
+          title: '✅ تم قبول متقدم جديد',
+          color: 0x57c98d,
+          fields: [
+            { name: 'المقبول', value: `<@${item.discordId}>`, inline: true },
+            { name: 'اسم الشخصية', value: String(item.name || '—').slice(0, 100), inline: true },
+            { name: 'تم القبول من قبل', value: by.id ? `<@${by.id}>` : '—', inline: true }
+          ],
+          footer: { text: 'NEXT CHAPTER MOTORS — OUT LAW' },
+          timestamp: item.acceptedAt
+        }
+      ],
+      // Ping only the accepted applicant.
+      allowed_mentions: { parse: [], users: [item.discordId] }
     },
-    body: JSON.stringify({ recipient_id: userId }),
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!channelRes.ok) {
-    const text = await channelRes.text().catch(() => '');
-    throw new Error(`dm_channel_failed ${channelRes.status} ${text.slice(0, 200)}`);
-  }
-  const channel = await channelRes.json();
-  const msgRes = await fetch(`${roles.apiBase}/channels/${encodeURIComponent(channel.id)}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bot ${botToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ content: String(content).slice(0, 1900) }),
-    signal: AbortSignal.timeout(10000)
-  });
-  if (!msgRes.ok) {
-    const text = await msgRes.text().catch(() => '');
-    throw new Error(`dm_send_failed ${msgRes.status} ${text.slice(0, 200)}`);
-  }
+    'announce_failed'
+  );
 }
 
 async function notifyDiscordApplication(record) {
   const url = (process.env.DISCORD_APPLICATIONS_WEBHOOK || '').trim();
-  if (!url) return;
+  const channelId = (process.env.DISCORD_APPLICATIONS_CHANNEL_ID || '').trim();
+  const roleId = (process.env.DISCORD_APPLICATIONS_ROLE_ID || '').trim();
+  if (!url && !channelId) return;
 
   const field = (name, value, inline = false) => ({
     name: String(name).slice(0, 250),
@@ -580,7 +698,7 @@ async function notifyDiscordApplication(record) {
 
   const fields = [
     field('الاسم', record.name, true),
-    field('ديسكورد', record.discord ? `@${String(record.discord).replace(/^@/, '')}` : '', true),
+    field('ديسكورد', record.discordId ? `<@${record.discordId}> (@${record.discord})` : record.discord, true),
     field('العمر', record.age, true),
     field('ساعات التواجد', labelOf(PLAYTIME_LABELS, record.playtime), true),
     field('خبرة سابقة', labelOf(EXPERIENCE_LABELS, record.experience), true),
@@ -599,6 +717,7 @@ async function notifyDiscordApplication(record) {
   if (record.about) fields.push(field('نبذة', record.about));
 
   const payload = {
+    content: `${roleId ? `<@&${roleId}> ` : ''}📥 طلب تقديم جديد من <@${record.discordId}>`,
     embeds: [
       {
         title: 'طلب تقديم جديد | NEXT CHAPTER MOTORS',
@@ -608,10 +727,14 @@ async function notifyDiscordApplication(record) {
         timestamp: record.createdAt
       }
     ],
-    allowed_mentions: { parse: [] }
+    allowed_mentions: { parse: [], users: [record.discordId], roles: roleId ? [roleId] : [] }
   };
 
   try {
+    if (!url) {
+      await botRequest(`/channels/${encodeURIComponent(channelId)}/messages`, payload, 'application_notify_failed');
+      return;
+    }
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -626,29 +749,30 @@ async function notifyDiscordApplication(record) {
   }
 }
 
-app.post('/api/applications', async (req, res) => {
+app.post('/api/applications', asyncRoute(async (req, res) => {
+  const user = applicantOf(req);
+  if (!user) return res.status(401).json({ error: 'not_logged_in' });
+
   const data = readApplications();
   if (!data.open) return res.status(403).json({ error: 'closed' });
+  if (data.items.some((a) => a.discordId === user.id)) {
+    return res.status(409).json({ error: 'already_applied' });
+  }
 
-  const ip = req.ip || req.connection.remoteAddress || 'unknown';
-  const last = lastApplyByIp.get(ip) || 0;
+  const last = lastApplyByUser.get(user.id) || 0;
   if (Date.now() - last < 20000) return res.status(429).json({ error: 'too_fast' });
 
   const name = cleanText(req.body.name, 80);
-  const discord = cleanText(req.body.discord, 80);
   const playtime = String(req.body.playtime || '').trim();
   const experience = String(req.body.experience || '').trim();
   const availability = String(req.body.availability || '').trim();
   const why = cleanText(req.body.why, 1200);
   const skills = cleanText(req.body.skills, 1200);
   const scenario = cleanText(req.body.scenario, 1200);
-
   const ageRaw = Number(req.body.age);
 
   if (
     name.length < 2 ||
-    discord.length < 2 ||
-    discordId.length < 15 ||
     why.length < 20 ||
     skills.length < 15 ||
     scenario.length < 15 ||
@@ -662,13 +786,12 @@ app.post('/api/applications', async (req, res) => {
     return res.status(400).json({ error: 'required' });
   }
 
-    const discordId = cleanText(req.body.discordId, 40).replace(/[^0-9]/g, '');
-
+  // Discord identity comes from the login only, never from the form.
   const record = {
     id: crypto.randomUUID(),
     name,
-    discord,
-    discordId,
+    discord: user.username,
+    discordId: user.id,
     age: Math.floor(ageRaw),
     playtime,
     experience,
@@ -683,14 +806,14 @@ app.post('/api/applications', async (req, res) => {
   data.items.unshift(record);
   if (data.items.length > 500) data.items.length = 500;
 
+  lastApplyByUser.set(user.id, Date.now());
   await writeJSON(APPLICATIONS_FILE, data);
-  lastApplyByIp.set(ip, Date.now());
   res.status(201).json({ ok: true });
 
   // Notify the Discord channel in the background; a webhook failure must
   // never fail the application itself.
   notifyDiscordApplication(record);
-});
+}));
 
 /* ------------------------------------------------------------------ */
 /* Admin API                                                           */
@@ -818,7 +941,36 @@ app.put('/api/applications/status', requireAdmin, async (req, res) => {
   data.open = Boolean(req.body.open);
   await writeJSON(APPLICATIONS_FILE, data);
   res.json({ open: data.open });
+
+  if (data.panel) {
+    botRequest(
+      `/channels/${data.panel.channelId}/messages/${data.panel.messageId}`,
+      panelMessage(data.open),
+      'panel_update_failed',
+      'PATCH'
+    ).catch((err) => console.error('[panel]', err.message));
+  }
 });
+
+app.post('/api/applications/panel', requireAdmin, asyncRoute(async (req, res) => {
+  const channelId = (process.env.DISCORD_PANEL_CHANNEL_ID || '').trim();
+  if (!channelId || !(process.env.DISCORD_PUBLIC_KEY || '').trim()) {
+    return res.status(400).json({ error: 'panel_config', message: 'اضبط DISCORD_PANEL_CHANNEL_ID و DISCORD_PUBLIC_KEY أول' });
+  }
+  try {
+    const message = await botRequest(
+      `/channels/${encodeURIComponent(channelId)}/messages`,
+      panelMessage(readApplications().open),
+      'panel_send_failed'
+    );
+    const data = readApplications();
+    data.panel = { channelId, messageId: message.id };
+    await writeJSON(APPLICATIONS_FILE, data);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(502).json({ error: 'panel_failed', message: discordErrorMessage(err) });
+  }
+}));
 
 app.delete('/api/applications/:id', requireAdmin, async (req, res) => {
   const data = readApplications();
@@ -829,64 +981,84 @@ app.delete('/api/applications/:id', requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/applications/:id/accept', requireAdmin, async (req, res) => {
-  const data = readApplications();
-  const item = data.items.find((a) => a.id === req.params.id);
-  if (!item) return res.status(404).json({ error: 'not_found' });
-  if (item.status === 'accepted' && item.dmStatus === 'sent') {
-    return res.json({ ok: true, item, already: true });
-  }
+const accepting = new Set();
 
-  if (!item.discordId) {
-    return res.status(400).json({ error: 'missing_discord_id', message: '??????? ?? ??? ???? ?????????. ???? ??? ????? ?? ???? ?????? ????? ??????.' });
-  }
+function discordErrorMessage(err) {
+  const text = String(err.message);
+  if (/50007/.test(text)) return 'خاص العضو مقفل';
+  if (/missing_bot_token/.test(text)) return 'DISCORD_BOT_TOKEN غير مضبوط';
+  if (/missing_invite_channel/.test(text)) return 'DISCORD_INVITE_CHANNEL_ID غير مضبوط';
+  if (/missing_accepted_channel/.test(text)) return 'DISCORD_ACCEPTED_CHANNEL_ID غير مضبوط';
+  if (/50001|50013/.test(text)) return 'البوت ما عنده صلاحية على الروم';
+  return text.slice(0, 200);
+}
 
-  const botToken = (process.env.DISCORD_BOT_TOKEN || '').trim();
-  const channelId = (process.env.DISCORD_INVITE_CHANNEL_ID || '').trim();
-  if (!botToken) return res.status(400).json({ error: 'missing_bot_token', message: '??? DISCORD_BOT_TOKEN ?? ??????? ???????.' });
-  if (!channelId) return res.status(400).json({ error: 'missing_invite_channel', message: '??? DISCORD_INVITE_CHANNEL_ID ?? ??????? ???????.' });
+app.post('/api/applications/:id/accept', requireAdmin, asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  if (accepting.has(id)) return res.status(409).json({ error: 'busy', message: 'الطلب قيد المعالجة' });
+  accepting.add(id);
 
   try {
-    const inviteUrl = await createDiscordInvite();
-    const message =
-      '?????! ?? ??????? ????? ?? ?????? ????????.\n' +
-      '??? ???? ?????? ??????? (???? ???? 24 ???? ????? ????? ???):\n' +
-      inviteUrl;
-    await sendDiscordDm(item.discordId, message);
+    let item = readApplications().items.find((a) => a.id === id);
+    if (!item) return res.status(404).json({ error: 'not_found' });
+    if (!item.discordId) {
+      return res.status(400).json({ error: 'missing_discord_id', message: 'الطلب قديم وما فيه حساب ديسكورد، احذفه وخل المتقدم يقدم من جديد.' });
+    }
 
-    item.status = 'accepted';
-    item.acceptedAt = new Date().toISOString();
-    item.inviteCode = inviteUrl.split('/').pop() || '';
-    item.inviteCreatedAt = item.acceptedAt;
-    item.inviteMaxUses = 1;
-    item.inviteMaxAge = 86400;
-    item.dmStatus = 'sent';
-    item.dmSentAt = item.acceptedAt;
-    await writeJSON(APPLICATIONS_FILE, data);
+    // Record the decision first; Discord delivery can be retried afterwards.
+    if (item.status !== 'accepted') {
+      const admin = req.session.user;
+      item = await updateApplication(id, {
+        status: 'accepted',
+        acceptedAt: new Date().toISOString(),
+        acceptedBy: { id: admin.id, name: admin.name || admin.username }
+      });
+    }
 
+    if (item.announceStatus !== 'sent') {
+      try {
+        await announceAcceptance(item);
+        item = await updateApplication(id, { announceStatus: 'sent', announceError: '' });
+      } catch (err) {
+        console.error('[accept] announce failed:', err.message);
+        item = await updateApplication(id, { announceStatus: 'failed', announceError: discordErrorMessage(err) });
+      }
+    }
+
+    if (item && item.dmStatus !== 'sent') {
+      try {
+        // The invite is optional: without an invite channel only the message is sent.
+        let inviteUrl = '';
+        if ((process.env.DISCORD_INVITE_CHANNEL_ID || '').trim()) {
+          inviteUrl = await createDiscordInvite();
+          item = await updateApplication(id, { inviteCode: inviteUrl.split('/').pop() });
+        }
+        await sendDiscordDm(
+          item.discordId,
+          `🎉 مبروك <@${item.discordId}>!\nتم قبولك في **NEXT CHAPTER MOTORS** (الشخصية: ${item.name}).` +
+            (inviteUrl ? `\nرابط دخولك (مرة واحدة ولمدة 24 ساعة):\n${inviteUrl}` : '')
+        );
+        item = await updateApplication(id, { dmStatus: 'sent', dmError: '', dmSentAt: new Date().toISOString() });
+      } catch (err) {
+        console.error('[accept] dm failed:', err.message);
+        item = await updateApplication(id, { dmStatus: 'failed', dmError: discordErrorMessage(err) });
+      }
+    }
+
+    if (!item) return res.status(404).json({ error: 'not_found' });
     res.json({ ok: true, item });
-  } catch (err) {
-    console.error('[accept-application] failed:', err.message);
-    item.status = item.status || 'pending';
-    item.dmStatus = 'failed';
-    item.dmError = String(err.message || 'dm_failed').slice(0, 300);
-    await writeJSON(APPLICATIONS_FILE, data);
-
-    const msg = /50007|Cannot send messages to this user/i.test(String(err.message))
-      ? '???? ????? ?????. ?????? ??? ??????? ???? ?? ?? ????? ?? ?????/???????.'
-      : /missing_bot_invite_config|missing_bot_token|missing_invite_channel/i.test(String(err.message))
-      ? '??????? ?????/?????? ????? ?? ???????.'
-      : '???? ????? ????? ??????. ???? ?? ??????? ????? ???????.';
-    res.status(502).json({ error: 'dm_failed', message: msg, detail: String(err.message).slice(0, 300) });
+  } finally {
+    accepting.delete(id);
   }
-});
+}));
 
 /* Uploads ----------------------------------------------------------- */
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
-    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
+    // Never trust the client's extension (an "image" named x.html would run as a page).
+    const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[file.mimetype];
     cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
   }
 });
@@ -939,6 +1111,12 @@ app.use((err, req, res, next) => {
 async function start() {
   bootstrap();
 
+  // Restore admin edits/uploads from GitHub. The port opens right away so health
+  // checks pass, while /api and /auth wait for this to finish.
+  if (store.enabled) {
+    dataReady = store.pull().catch((err) => console.error('[github-sync] restore failed:', err.message)).then(() => { dataLoaded = true; });
+  }
+
   app.listen(PORT, () => {
     console.log('');
     console.log('  NEXT CHAPTER MOTORS');
@@ -959,16 +1137,6 @@ async function start() {
     }
     console.log('');
   });
-
-  // Restore admin edits/uploads from GitHub. Runs after the server is already
-  // listening so a slow GitHub call can never block startup or health checks.
-  if (store.enabled) {
-    try {
-      await store.pull();
-    } catch (err) {
-      console.error('[github-sync] restore failed:', err.message);
-    }
-  }
 }
 
 start();

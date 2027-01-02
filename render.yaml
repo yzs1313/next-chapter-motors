@@ -15,3 +15,31 @@ services:
         value: yzs1313/next-chapter-motors
       - key: GITHUB_DATA_BRANCH
         value: data
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: DISCORD_ADMIN_ROLE_ID
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_INVITE_CHANNEL_ID
+        sync: false
+      - key: DISCORD_ACCEPTED_CHANNEL_ID
+        sync: false
+      - key: DISCORD_APPLICATIONS_WEBHOOK
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
+      - key: DISCORD_PANEL_CHANNEL_ID
+        sync: false
+      - key: DISCORD_APPLICATIONS_ROLE_ID
+        sync: false
+      - key: DISCORD_APPLICATIONS_CHANNEL_ID
+        sync: false

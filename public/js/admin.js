@@ -63,7 +63,7 @@ async function api(url, options = {}) {
   let data = null;
   try { data = await res.json(); } catch (_) {}
   if (!res.ok) {
-    const err = new Error((data && (data.message || data.error)) || (res.status === 403 ? '??? ?????' : 'Request failed'));
+    const err = new Error((data && (data.message || data.error)) || (res.status === 403 ? 'غير مصرح' : 'Request failed'));
     err.data = data;
     err.status = res.status;
     throw err;
@@ -632,22 +632,25 @@ function renderApplications() {
       const shift = appLabel(SHIFT_LABELS, item.availability);
       const accepted = item.status === 'accepted';
       const dmFailed = item.dmStatus === 'failed';
+      const announceFailed = item.announceStatus === 'failed';
+      const needsRetry = accepted && (item.dmStatus !== 'sent' || item.announceStatus !== 'sent');
       const statusTag = accepted
-        ? '<span class="tag green">?????</span>'
-        : dmFailed
-        ? '<span class="tag amber">??? ????? ?????</span>'
-        : '<span class="tag gray">??????? ????????</span>';
-      const acceptBtn = accepted
-        ? '<span class="tag green app-accepted-mark">?? ?????? ?</span>'
-        : `<button class="btn btn-primary btn-sm app-accept-btn" type="button" data-accept-app="${escapeHtml(item.id)}">???? ?????? ?????</button>`;
-      const inviteNote = item.inviteCode
-        ? '<div class="app-note ok">?? ????? ???? ???? (???? ????? / 24 ????).</div>'
+        ? '<span class="tag green">مقبول</span>'
+        : '<span class="tag gray">بانتظار المراجعة</span>';
+      const acceptBtn =
+        accepted && !needsRetry
+          ? '<span class="tag green app-accepted-mark">تم القبول ✓</span>'
+          : `<button class="btn btn-primary btn-sm app-accept-btn" type="button" data-accept-app="${escapeHtml(item.id)}">${accepted ? 'إعادة محاولة الإرسال' : 'قبول المتقدم'}</button>`;
+      const inviteNote = accepted
+        ? `<div class="app-note ok">تم القبول من قبل: ${escapeHtml((item.acceptedBy && item.acceptedBy.name) || '—')}</div>`
         : '';
-      const errorNote = dmFailed && item.dmError
-        ? `<div class="app-note err">??? ?????: ${escapeHtml(item.dmError)}</div>`
-        : '';
-      const missingIdNote = !item.discordId && !accepted
-        ? '<div class="app-note warn">?? ??? ???? ??????? ????? ???? ????? ? ???? ???? ???? ????? ????? ?????.</div>'
+      const errorNote =
+        (announceFailed ? `<div class="app-note err">ما نزل إعلان القبول: ${escapeHtml(item.announceError)}</div>` : '') +
+        (dmFailed
+          ? `<div class="app-note err">ما وصلت رسالة الخاص: ${escapeHtml(item.dmError)}${item.inviteCode ? ` — أرسل الرابط يدوياً: <span dir="ltr">https://discord.gg/${escapeHtml(item.inviteCode)}</span>` : ''}</div>`
+          : '');
+      const missingIdNote = !item.discordId
+        ? '<div class="app-note warn">طلب قديم بدون حساب ديسكورد، ما ينقبل من هنا.</div>'
         : '';
 
       return `
@@ -656,21 +659,21 @@ function renderApplications() {
             <div class="app-identity">
               <span class="app-avatar">${initial}</span>
               <div>
-                <strong>${escapeHtml(item.name || '???? ???')}</strong>
+                <strong>${escapeHtml(item.name || 'بدون اسم')}</strong>
                 <small dir="ltr">@${discord}</small>
               </div>
             </div>
             <div class="app-item-actions">
               ${statusTag}
               <span class="app-date">${escapeHtml(formatAppDate(item.createdAt))}</span>
-              <button class="mini-btn danger" type="button" data-delete-app="${escapeHtml(item.id)}" title="??? ?????">
+              <button class="mini-btn danger" type="button" data-delete-app="${escapeHtml(item.id)}" title="حذف الطلب">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
               </button>
             </div>
           </div>
 
           <div class="app-meta">
-            ${item.age ? `<span class="pill-tag">?????: ${escapeHtml(item.age)}</span>` : ''}
+            ${item.age ? `<span class="pill-tag">العمر: ${escapeHtml(item.age)}</span>` : ''}
             ${playtime ? `<span class="pill-tag">${escapeHtml(playtime)}</span>` : ''}
             ${shift ? `<span class="pill-tag">${escapeHtml(shift)}</span>` : ''}
             ${item.discordId ? `<span class="pill-tag" dir="ltr">ID: ${escapeHtml(item.discordId)}</span>` : ''}
@@ -678,11 +681,11 @@ function renderApplications() {
           </div>
 
           <div class="app-fields">
-            ${appField('???? ?????', experience)}
-            ${appField('??? ??? ????', item.why)}
-            ${appField('????????', item.skills)}
-            ${appField('???? ??????', item.scenario)}
-            ${appField('????', item.about)}
+            ${appField('الخبرة', experience)}
+            ${appField('سبب التقديم', item.why)}
+            ${appField('المهارات', item.skills)}
+            ${appField('موقف العميل', item.scenario)}
+            ${appField('نبذة', item.about)}
           </div>
 
           ${missingIdNote}
@@ -727,14 +730,14 @@ async function toggleApplications() {
 }
 
 async function deleteApplication(id) {
-  if (!confirm('????? ??? ???? ??? ??????')) return;
+  if (!confirm('متأكد تبي تحذف هذا الطلب؟')) return;
   try {
     await api(`/api/applications/${id}`, { method: 'DELETE' });
     applications.items = (applications.items || []).filter((item) => item.id !== id);
     renderApplications();
-    toast('?? ??? ?????');
+    toast('تم حذف الطلب');
   } catch (err) {
-    toast('???? ?????: ' + err.message, 'error');
+    toast('تعذر الحذف: ' + err.message, 'error');
   }
 }
 
@@ -742,24 +745,24 @@ async function acceptApplication(id, btn) {
   const item = (applications.items || []).find((a) => a.id === id);
   if (!item) return;
   if (!item.discordId) {
-    toast('??? ????? ?? ??? ???? ???????. ???? ?????? ???? ????? ????? ?????.', 'error');
+    toast('الطلب ما فيه حساب ديسكورد', 'error');
     return;
   }
-  if (!confirm(`???? ??? "${item.name || '???????'}" ?????? ????? ???? + ???? ???? (24 ???? / ??? ?????)?`)) return;
+  if (!confirm(`قبول "${item.name || 'المتقدم'}"؟ بينزل إعلان القبول ويوصله رابط الدخول بالخاص.`)) return;
 
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '???? ???????...';
+    btn.textContent = 'جاري الإرسال...';
   }
   try {
     const result = await api(`/api/applications/${id}/accept`, { method: 'POST' });
-    const updated = result.item || { ...item, status: 'accepted' };
-    applications.items = (applications.items || []).map((a) => (a.id === id ? { ...a, ...updated } : a));
+    const updated = result.item;
+    applications.items = (applications.items || []).map((a) => (a.id === id ? updated : a));
     renderApplications();
-    toast('?? ?????? ?????? ??????? ?????? ?');
+    const allSent = updated.dmStatus === 'sent' && updated.announceStatus === 'sent';
+    toast(allSent ? 'تم القبول ونزل الإعلان ✓' : 'تم القبول، لكن فيه إرسال فشل (شوف الطلب)', allSent ? 'success' : 'error');
   } catch (err) {
-    const msg = (err.data && err.data.message) || err.message || '???? ??????';
-    toast(msg, 'error');
+    toast(err.message || 'صار خطأ', 'error');
     await loadApplications();
   }
 }
@@ -835,6 +838,14 @@ function wireAdmin() {
   // applications
   $('#appsToggleBtn').addEventListener('click', toggleApplications);
   $('#appsRefreshBtn').addEventListener('click', loadApplications);
+  $('#appsPanelBtn').addEventListener('click', async () => {
+    try {
+      await api('/api/applications/panel', { method: 'POST' });
+      toast('نزلت أزرار التقديم في الديسكورد');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
   $('#appsList').addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-app]');
     const acceptBtn = e.target.closest('[data-accept-app]');

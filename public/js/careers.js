@@ -6,7 +6,9 @@ const $ = (sel, root = document) => root.querySelector(sel);
 
 const state = {
   open: true,
-  settings: {}
+  settings: {},
+  user: null,
+  application: null
 };
 
 function applySettings() {
@@ -32,11 +34,24 @@ function applyStatus() {
   const text = $('#appStatusText');
   if (text) text.textContent = I18N.t(open ? 'jobs.statusOpen' : 'jobs.statusClosed');
 
+  const canApply = open && Boolean(state.user) && !state.application;
   const form = $('#applyForm');
-  if (form) form.hidden = !open;
+  if (form) form.hidden = !canApply;
+
+  $('#loginBox').hidden = !open || Boolean(state.user);
+  $('#accountBar').hidden = !state.user;
+  if (state.user) $('#accountName').textContent = '@' + state.user.username;
+
+  const applied = $('#appliedBox');
+  applied.hidden = !state.application;
+  if (state.application) {
+    $('#appliedText').textContent = I18N.t(
+      state.application === 'accepted' ? 'careers.accepted' : 'careers.pending'
+    );
+  }
 
   const closed = $('#closedBox');
-  if (closed) closed.hidden = open;
+  if (closed) closed.hidden = open || Boolean(state.application);
 
   if (!open) {
     const msg = $('#applyMsg');
@@ -54,6 +69,17 @@ async function loadStatus() {
     state.open = Boolean(data.open);
   } catch (_) {
     state.open = false;
+  }
+  applyStatus();
+}
+
+async function loadApplicant() {
+  try {
+    const data = await fetch('/api/applicant').then((r) => r.json());
+    state.user = data.user;
+    state.application = data.application;
+  } catch (_) {
+    state.user = null;
   }
   applyStatus();
 }
@@ -76,8 +102,6 @@ function payloadFromForm(form) {
 
   return {
     name: get('character'),
-    discord: get('discord'),
-    discordId: get('discordId').replace(/[^0-9]/g, ''),
     age: get('age') || null,
     playtime: get('playtime'),
     experience: get('experience'),
@@ -103,8 +127,6 @@ async function submitApplication(event) {
 
   if (
     payload.name.length < 2 ||
-    payload.discord.length < 2 ||
-    payload.discordId.length < 15 ||
     payload.why.length < 20 ||
     payload.skills.length < 15 ||
     payload.scenario.length < 15 ||
@@ -131,7 +153,17 @@ async function submitApplication(event) {
 
     if (res.status === 201) {
       form.reset();
-      showMessage(I18N.t('careers.success'), 'success');
+      state.application = 'pending';
+      applyStatus();
+      return;
+    }
+    if (res.status === 401) {
+      state.user = null;
+      applyStatus();
+      return;
+    }
+    if (res.status === 409) {
+      await loadApplicant();
       return;
     }
     if (res.status === 403 || data.error === 'closed') {
@@ -168,6 +200,20 @@ async function boot() {
 
   applySettings();
   await loadStatus();
+  await loadApplicant();
+
+  $('#accountLogout').addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    location.href = '/careers';
+  });
+
+  const showLoginError = () => {
+    if (!new URLSearchParams(location.search).get('error')) return;
+    const el = $('#loginMsg');
+    el.textContent = I18N.t('careers.loginError');
+    el.className = 'alert show error';
+  };
+  showLoginError();
 
   const form = $('#applyForm');
   if (form) form.addEventListener('submit', submitApplication);
@@ -175,6 +221,7 @@ async function boot() {
   document.addEventListener('langchange', () => {
     applySettings();
     applyStatus();
+    showLoginError();
   });
 }
 
