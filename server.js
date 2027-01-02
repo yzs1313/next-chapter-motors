@@ -942,14 +942,7 @@ app.put('/api/applications/status', requireAdmin, async (req, res) => {
   await writeJSON(APPLICATIONS_FILE, data);
   res.json({ open: data.open });
 
-  if (data.panel) {
-    botRequest(
-      `/channels/${data.panel.channelId}/messages/${data.panel.messageId}`,
-      panelMessage(data.open),
-      'panel_update_failed',
-      'PATCH'
-    ).catch((err) => console.error('[panel]', err.message));
-  }
+  ensurePanel().catch((err) => console.error('[panel]', err.message));
 });
 
 app.post('/api/applications/panel', requireAdmin, asyncRoute(async (req, res) => {
@@ -1108,6 +1101,37 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'server_error' });
 });
 
+// Keep the open/close panel posted in DISCORD_PANEL_CHANNEL_ID automatically.
+async function ensurePanel() {
+  const channelId = (process.env.DISCORD_PANEL_CHANNEL_ID || '').trim();
+  if (!channelId || !(process.env.DISCORD_BOT_TOKEN || '').trim()) return;
+
+  const current = readApplications();
+  if (current.panel && current.panel.channelId === channelId && current.panel.messageId) {
+    try {
+      await botRequest(
+        `/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(current.panel.messageId)}`,
+        panelMessage(current.open),
+        'panel_update_failed',
+        'PATCH'
+      );
+      return;
+    } catch (err) {
+      console.warn('[panel] existing panel update failed, posting a new one:', err.message);
+    }
+  }
+
+  const message = await botRequest(
+    `/channels/${encodeURIComponent(channelId)}/messages`,
+    panelMessage(readApplications().open),
+    'panel_send_failed'
+  );
+  const data = readApplications();
+  data.panel = { channelId, messageId: message.id };
+  await writeJSON(APPLICATIONS_FILE, data);
+  console.log('[panel] open/close panel is live in channel', channelId);
+}
+
 async function start() {
   bootstrap();
 
@@ -1116,6 +1140,7 @@ async function start() {
   if (store.enabled) {
     dataReady = store.pull().catch((err) => console.error('[github-sync] restore failed:', err.message)).then(() => { dataLoaded = true; });
   }
+  dataReady.then(() => ensurePanel()).catch((err) => console.error('[panel] auto-send failed:', err.message));
 
   app.listen(PORT, () => {
     console.log('');
